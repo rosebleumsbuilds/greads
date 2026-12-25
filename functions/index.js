@@ -1,0 +1,351 @@
+import { randomBytes } from 'node:crypto';
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { setGlobalOptions, logger } from 'firebase-functions';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/https';
+import { onDocumentWritten, onDocumentCreated, onDocumentDeleted } from 'firebase-functions/firestore';
+import { defineSecret, defineString } from 'firebase-functions/params';
+import * as calendar from './calendar.js';
+import { REGION } from './region.js';
+
+initializeApp();
+const db = getFirestore();
+
+// maxInstances caps what a traffic spike or an attack can cost.
+setGlobalOptions({ region: REGION, maxInstances: 10 });
+
+const ADMIN_EMAIL = defineString('ADMIN_EMAIL');
+const APP_URL = defineString('APP_URL');
+const WEB_API_KEY = defineString('WEB_API_KEY');
+const GOOGLE_CLIENT_ID = defineString('GOOGLE_CLIENT_ID');
+const GOOGLE_CLIENT_SECRET = defineSecret('GOOGLE_CLIENT_SECRET');
+const google = () => ({ clientId: GOOGLE_CLIENT_ID.value(), clientSecret: GOOGLE_CLIENT_SECRET.value() });
+
+const user = (uid) => db.doc(`users/${uid}`);
+const fail = (code, message) => { throw new HttpsError(code, message); };
+
+// ---------------------------------------------------------------- registration
+
+const MIN_PASSWORD = 10;
+
+function cleanUsername(value) {
+  const username = String(value ?? '').trim();
+  if (!/^[A-Za-z0-9_.]{3,20}$/.test(username)) {
+    fail('invalid-argument', 'Usernames are 3 to 20 letters, numbers, dots or underscores.');
+  }
+  return username;
+}
+function cleanName(value) {
+  const name = String(value ?? '').trim();
+  if (!name || name.length > 60) fail('invalid-argument', 'Enter your name, up to 60 characters.');
+  return name;
+}
+function cleanEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) fail('invalid-argument', 'Enter a valid email address.');
+  return email;
+}
+
+/** Reserves the username and creates the account record in one step, so two people can't take the same name. */
+async function createAccount({ uid, email, username, displayName }) {
+  await db.runTransaction(async (tx) => {
+    const nameRef = db.doc(`usernames/${username.toLowerCase()}`);
+    const [name, account] = await Promise.all([tx.get(nameRef), tx.get(user(uid))]);
+    if (account.exists) fail('already-exists', 'You already have a username.');
+    if (name.exists) fail('already-exists', 'That username is taken. Try another.');
+    tx.set(nameRef, { uid });
+    tx.set(user(uid), {
+      email, username, displayName, status: 'unverified', role: 'member', createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+}
+
+export const register = onCall(async ({ data }) => {
+  const username = cleanUsername(data?.username);
+  const displayName = cleanName(data?.displayName);
+  const email = cleanEmail(data?.email);
+  const password = String(data?.password ?? '');
+  if (password.length < MIN_PASSWORD) fail('invalid-argument', `Use a password of at least ${MIN_PASSWORD} characters.`);
+  if (password.length > 200) fail('invalid-argument', 'That password is too long.');
+  if ((await db.doc(`usernames/${username.toLowerCase()}`).get()).exists) fail('already-exists', 'That username is taken. Try another.');
+
+  let created;
+  try { created = await getAuth().createUser({ email, password, displayName }); }
+  catch (e) {
+    if (e.code === 'auth/email-already-exists') fail('already-exists', 'That email already has an account. Sign in instead, or reset your password.');
+    if (e.code === 'auth/invalid-password') fail('invalid-argument', 'Choose a stronger password.');
+    throw e;
+  }
+  try { await createAccount({ uid: created.uid, email, username, displayName }); }
+  catch (e) { await getAuth().deleteUser(created.uid); throw e; }
+  return { ok: true };
+});
+
+/** For people who arrive by Google or an emailed link and still need a username. */
+export const chooseUsername = onCall(async ({ data, auth }) => {
+  if (!auth?.token.email) fail('unauthenticated', 'Sign in first.');
+  await createAccount({
+    uid: auth.uid, email: auth.token.email.toLowerCase(),
+    username: cleanUsername(data?.username), displayName: cleanName(data?.displayName),
+  });
+  if (auth.token.email_verified) await advance(auth);
+  return { ok: true };
+});
+
+/** Called once the email is verified: moves the account into the leader's approval queue. */
+export const requestMembership = onCall(async ({ auth }) => {
+  if (!auth) fail('unauthenticated', 'Sign in first.');
+  if (!auth.token.email_verified) fail('failed-precondition', 'Verify your email first.');
+  await advance(auth);
+  return { ok: true };
+});
+
+async function advance(auth) {
+  const isOwner = auth.token.email.toLowerCase() === ADMIN_EMAIL.value().trim().toLowerCase();
+  await db.runTransaction(async (tx) => {
+    const account = await tx.get(user(auth.uid));
+    if (!account.exists) fail('not-found', 'Choose a username first.');
+    if (account.data().status !== 'unverified') return;
+    if (isOwner) approve(tx, account, 'admin');
+    else tx.update(account.ref, { status: 'pending', requestedAt: FieldValue.serverTimestamp() });
+  });
+}
+
+function approve(tx, account, role) {
+  const { displayName, username } = account.data();
+  tx.update(account.ref, { status: 'approved', role, approvedAt: FieldValue.serverTimestamp() });
+  tx.set(db.doc(`profiles/${account.id}`), { username, active: true, joinedAt: FieldValue.serverTimestamp() }, { merge: true });
+  // Only a first approval fills the profile in; a returning member keeps what they wrote.
+  if (!account.data().approvedAt) {
+    tx.set(db.doc(`profiles/${account.id}`), { displayName, bio: '', genre: '', topBooks: [] }, { merge: true });
+  }
+}
+
+export const reviewMember = onCall(async ({ data, auth }) => {
+  await requireLeader(auth);
+  const { uid, action } = data ?? {};
+  if (typeof uid !== 'string' || !/^[\w-]{1,128}$/.test(uid)) fail('invalid-argument', 'Unknown member.');
+  if (uid === auth.uid) fail('failed-precondition', "You can't change your own access.");
+  await db.runTransaction(async (tx) => {
+    const account = await tx.get(user(uid));
+    if (!account.exists) fail('not-found', 'Unknown member.');
+    const { status } = account.data();
+    if (action === 'approve') {
+      if (status === 'unverified') fail('failed-precondition', "They haven't verified their email yet.");
+      if (status !== 'approved') approve(tx, account, 'member');
+    } else if (action === 'reject') {
+      tx.update(account.ref, { status: 'rejected', role: 'member' });
+      if (status === 'approved') tx.set(db.doc(`profiles/${uid}`), { active: false }, { merge: true });
+    } else if (action === 'makeLeader' || action === 'makeMember') {
+      if (status !== 'approved') fail('failed-precondition', 'Approve them first.');
+      tx.update(account.ref, { role: action === 'makeLeader' ? 'admin' : 'member' });
+    } else fail('invalid-argument', 'Unknown action.');
+  });
+  if (action === 'reject') await getAuth().revokeRefreshTokens(uid);
+  return { ok: true };
+});
+
+async function requireLeader(auth) {
+  const account = auth?.token.email_verified && (await user(auth.uid).get()).data();
+  if (!account || account.status !== 'approved' || account.role !== 'admin') fail('permission-denied', 'Only the book club leader can do that.');
+}
+
+// ---------------------------------------------------------- username sign-in
+
+const SIGN_IN_FAILED = 'That username and password don’t match.';
+const MAX_TRIES = 8;
+const WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * Firebase signs people in by email. This checks the password against the username's
+ * email on the server and only then returns the email, so usernames can't be used to
+ * look up addresses.
+ */
+export const loginWithUsername = onCall(async ({ data }) => {
+  const username = String(data?.username ?? '').trim().toLowerCase();
+  const password = String(data?.password ?? '');
+  if (!/^[a-z0-9_.]{3,20}$/.test(username) || !password || password.length > 200) fail('unauthenticated', SIGN_IN_FAILED);
+
+  const attempts = db.doc(`loginAttempts/${username}`);
+  await db.runTransaction(async (tx) => {
+    const seen = (await tx.get(attempts)).data();
+    const fresh = !seen || seen.resetAt.toMillis() < Date.now();
+    if (!fresh && seen.count >= MAX_TRIES) fail('resource-exhausted', 'Too many tries. Wait 15 minutes, or sign in with your email.');
+    tx.set(attempts, fresh
+      ? { count: 1, resetAt: Timestamp.fromMillis(Date.now() + WINDOW_MS) }
+      : { count: seen.count + 1, resetAt: seen.resetAt });
+  });
+
+  const owner = (await db.doc(`usernames/${username}`).get()).data();
+  const email = owner && (await getAuth().getUser(owner.uid).catch(() => null))?.email;
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST ? `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/` : 'https://';
+  // An unknown username makes the same request, so both cases take the same time.
+  const res = await fetch(`${host}identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${WEB_API_KEY.value()}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email || 'nobody@example.invalid', password, returnSecureToken: false }),
+  });
+  if (!res.ok || !email) fail('unauthenticated', SIGN_IN_FAILED);
+  await attempts.delete();
+  return { email };
+});
+
+// ------------------------------------------------------------------ calendar
+
+const redirectUri = () => `${APP_URL.value()}/oauth/calendar`;
+
+export const calendarConnectUrl = onCall(async ({ auth }) => {
+  await requireLeader(auth);
+  const state = randomBytes(24).toString('hex');
+  await db.doc(`oauthStates/${state}`).set({ uid: auth.uid, expiresAt: Timestamp.fromMillis(Date.now() + 10 * 60 * 1000) });
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  url.search = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID.value(), redirect_uri: redirectUri(), response_type: 'code',
+    scope: calendar.CALENDAR_SCOPE, access_type: 'offline', prompt: 'consent', state,
+  });
+  return { url: url.href };
+});
+
+export const calendarCallback = onRequest({ secrets: [GOOGLE_CLIENT_SECRET] }, async (req, res) => {
+  const done = (result) => res.redirect(303, `${APP_URL.value()}/admin?calendar=${result}`);
+  const state = String(req.query.state ?? '');
+  if (!/^[0-9a-f]{48}$/.test(state)) return done('failed');
+  const ref = db.doc(`oauthStates/${state}`);
+  const saved = (await ref.get()).data();
+  await ref.delete();
+  if (!saved || saved.expiresAt.toMillis() < Date.now()) return done('expired');
+  const account = (await user(saved.uid).get()).data();
+  if (account?.status !== 'approved' || account.role !== 'admin') return done('failed');
+  if (!req.query.code) return done('declined');
+  try {
+    const { clientId, clientSecret } = google();
+    const token = await calendar.tokenRequest({
+      grant_type: 'authorization_code', code: String(req.query.code), redirect_uri: redirectUri(),
+      client_id: clientId, client_secret: clientSecret,
+    });
+    if (!token.scope?.split(' ').includes(calendar.CALENDAR_SCOPE)) return done('declined');
+    await calendar.connect({ refreshToken: token.refresh_token, accessToken: token.access_token });
+    await syncUpcoming();
+    return done('connected');
+  } catch (e) {
+    logger.error('Calendar connection failed', e);
+    return done('failed');
+  }
+});
+
+export const calendarDisconnect = onCall(async ({ auth }) => {
+  await requireLeader(auth);
+  await calendar.disconnect();
+  return { ok: true };
+});
+
+export const syncSessionNow = onCall({ secrets: [GOOGLE_CLIENT_SECRET] }, async ({ data, auth }) => {
+  await requireLeader(auth);
+  if (typeof data?.id !== 'string' || !/^[\w-]{1,128}$/.test(data.id)) fail('invalid-argument', 'Unknown session.');
+  await syncInvites(data.id);
+  return { ok: true };
+});
+
+/** Brings one session's calendar event in line with the session and the current member list. */
+async function syncInvites(id) {
+  const ref = db.doc(`sessionSync/${id}`);
+  const session = (await db.doc(`sessions/${id}`).get()).data();
+  if (!session) return;
+  // Sessions logged after the fact go on the map without emailing everyone.
+  if (session.endsAt.toMillis() < Date.now()) {
+    if ((await ref.get()).data()?.calendar !== 'sent') await ref.set({ calendar: 'past' }, { merge: true });
+    return;
+  }
+  try {
+    const members = await db.collection('users').where('status', '==', 'approved').get();
+    const emails = members.docs.map((d) => d.data().email).sort();
+    await calendar.upsertEvent({ ...google(), sessionId: id, session, emails, link: `${APP_URL.value()}/sessions/${id}` });
+    await ref.set({ calendar: 'sent', invited: emails.length, error: null, syncedAt: FieldValue.serverTimestamp() }, { merge: true });
+  } catch (e) {
+    if (e instanceof calendar.NotConnected) return void (await ref.set({ calendar: 'not_connected' }, { merge: true }));
+    logger.error(`Invites for session ${id} failed`, e);
+    await ref.set({ calendar: 'failed', error: String(e.message).slice(0, 300) }, { merge: true });
+  }
+}
+
+async function syncUpcoming() {
+  const upcoming = await db.collection('sessions').where('endsAt', '>', Timestamp.now()).get();
+  for (const s of upcoming.docs) await syncInvites(s.id);
+}
+
+export const onMembershipChanged = onDocumentWritten({ document: 'users/{uid}', secrets: [GOOGLE_CLIENT_SECRET] }, async (event) => {
+  const was = event.data.before.data()?.status === 'approved';
+  const is = event.data.after.data()?.status === 'approved';
+  if (was !== is) await syncUpcoming();
+});
+
+// ----------------------------------------------------- sessions and threads
+
+const bookKey = (s) => `${s.book}|${s.author}`.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}|]+/gu, '');
+
+/** One thread per book: two sessions on the same book share it, and fixing a typo renames it. */
+async function syncBookThread(id, session) {
+  const syncRef = db.doc(`sessionSync/${id}`);
+  await db.runTransaction(async (tx) => {
+    const key = bookKey(session);
+    const threadId = (await tx.get(syncRef)).data()?.threadId;
+    const mine = threadId ? await tx.get(db.doc(`threads/${threadId}`)) : null;
+    const sameBook = (await tx.get(db.collection('threads').where('bookKey', '==', key).limit(1))).docs[0];
+    const sharedBy = threadId ? (await tx.get(db.collection('sessionSync').where('threadId', '==', threadId))).size : 0;
+    const names = { title: session.book, bookAuthor: session.author, bookKey: key };
+
+    if (sameBook) {
+      if (sameBook.id === threadId) return void tx.update(sameBook.ref, names);
+      tx.set(syncRef, { threadId: sameBook.id }, { merge: true });
+      if (mine?.exists && sharedBy <= 1 && mine.data().commentCount === 0) tx.delete(mine.ref);
+      return;
+    }
+    if (mine?.exists && sharedBy <= 1) return void tx.update(mine.ref, names);
+    const thread = db.collection('threads').doc();
+    tx.set(thread, {
+      ...names, kind: 'book', body: '', authorId: null, commentCount: 0, reactions: {},
+      createdAt: FieldValue.serverTimestamp(), lastActivityAt: FieldValue.serverTimestamp(),
+    });
+    tx.set(syncRef, { threadId: thread.id }, { merge: true });
+  });
+}
+
+export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', secrets: [GOOGLE_CLIENT_SECRET] }, async (event) => {
+  const { id } = event.params;
+  // Events can arrive late or out of order, so work from the session as it is now.
+  const session = (await db.doc(`sessions/${id}`).get()).data();
+  if (session) {
+    await syncBookThread(id, session);
+    await syncInvites(id);
+    return;
+  }
+  const syncRef = db.doc(`sessionSync/${id}`);
+  const sync = (await syncRef.get()).data();
+  const old = event.data.before.data();
+  if (sync?.calendar === 'sent' && old?.endsAt.toMillis() > Date.now()) {
+    try { await calendar.cancelEvent({ ...google(), sessionId: id }); }
+    catch (e) { logger.error(`Cancelling invites for session ${id} failed`, e); }
+  }
+  await syncRef.delete();
+  const photos = await db.collection(`sessions/${id}/photos`).listDocuments();
+  await Promise.all(photos.map((p) => p.delete()));
+  // The book thread stays if anyone has written in it or another session uses it.
+  if (sync?.threadId) {
+    const shared = await db.collection('sessionSync').where('threadId', '==', sync.threadId).limit(1).get();
+    const thread = await db.doc(`threads/${sync.threadId}`).get();
+    if (shared.empty && thread.data()?.commentCount === 0) await thread.ref.delete();
+  }
+});
+
+async function recount(threadId, activity) {
+  const thread = db.doc(`threads/${threadId}`);
+  const total = (await thread.collection('comments').count().get()).data().count;
+  const update = { commentCount: total };
+  if (activity) update.lastActivityAt = FieldValue.serverTimestamp();
+  // The thread may have just been deleted along with its comments.
+  await thread.update(update).catch((e) => { if (e.code !== 5) throw e; });
+}
+export const onCommentCreated = onDocumentCreated('threads/{id}/comments/{commentId}', (e) => recount(e.params.id, true));
+export const onCommentDeleted = onDocumentDeleted('threads/{id}/comments/{commentId}', (e) => recount(e.params.id, false));
+export const onThreadDeleted = onDocumentDeleted('threads/{id}', (e) => db.recursiveDelete(db.collection(`threads/${e.params.id}/comments`)));

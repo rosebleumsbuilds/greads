@@ -1,0 +1,194 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, deleteField, collection, query, where, serverTimestamp, Timestamp,
+} from 'firebase/firestore';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { startFakeGoogle } from './fake-google.js';
+import { signUp, visitor, until, denied, closeAll, verify, PASSWORD } from './helpers.js';
+
+let google, leader, ana, outsider;
+const jpeg = 'data:image/jpeg;base64,/9j/4AAQ';
+const session = (over = {}) => ({
+  book: 'Piranesi', author: 'Susanna Clarke', selectedBy: 'Ana', venue: 'Corner Cafe', address: '1 Sample St',
+  lat: 14.5, lng: 121, details: 'Bring a favourite quote', timeZone: 'Asia/Manila',
+  startsAt: Timestamp.fromMillis(Date.now() + 7 * 864e5), endsAt: Timestamp.fromMillis(Date.now() + 7 * 864e5 + 72e5), ...over,
+});
+const thread = (uid, over = {}) => ({
+  kind: 'member', title: 'Favourite cafes', body: 'Where next?', authorId: uid, createdAt: serverTimestamp(),
+  lastActivityAt: serverTimestamp(), commentCount: 0, reactions: {}, ...over,
+});
+const comment = (uid, body = 'Hello') => ({ body, authorId: uid, createdAt: serverTimestamp(), reactions: {} });
+const events = () => [...google.events.values()];
+const guests = (book) => events().find((e) => e.summary === `GReads: ${book}`)?.attendees.map((a) => a.email).sort() ?? [];
+const status = async (v, uid) => (await getDoc(doc(v.db, 'users', uid))).data()?.status;
+
+before(async () => { google = await startFakeGoogle(); });
+after(async () => { google.stop(); await closeAll(); });
+
+test('the leader is approved after verifying the configured email, and not before', async () => {
+  leader = await signUp('leader', { verified: false });
+  assert.equal(await status(leader, leader.uid), 'unverified');
+  await assert.rejects(leader.call('requestMembership'), /Verify your email/);
+  await verify(leader);
+  await leader.call('requestMembership');
+  const me = (await getDoc(doc(leader.db, 'users', leader.uid))).data();
+  assert.equal(me.status, 'approved');
+  assert.equal(me.role, 'admin');
+});
+
+test('usernames are unique whatever the capitals, and bad input is refused', async () => {
+  const v = visitor();
+  const good = { username: 'someone', displayName: 'S', email: 's@example.com', password: PASSWORD };
+  await assert.rejects(v.call('register', { ...good, username: 'LEADER' }), /taken/);
+  await assert.rejects(v.call('register', { ...good, email: 'leader@example.com' }), /already has an account/);
+  await assert.rejects(v.call('register', { ...good, password: 'short' }), /at least 10/);
+  await assert.rejects(v.call('register', { ...good, username: '../x' }), /Usernames are/);
+});
+
+test('a verified newcomer waits for approval and can see nothing meanwhile', async () => {
+  ana = await signUp('ana');
+  assert.equal(await status(ana, ana.uid), 'pending');
+  await denied(getDocs(query(collection(ana.db, 'profiles'), where('active', '==', true))));
+  await denied(getDocs(collection(ana.db, 'sessions')));
+  await denied(getDocs(collection(ana.db, 'threads')));
+  await denied(getDoc(doc(ana.db, 'users', leader.uid)));
+  await denied(updateDoc(doc(ana.db, 'users', ana.uid), { status: 'approved' }));
+  await denied(ana.call('reviewMember', { uid: ana.uid, action: 'approve' }));
+  const nobody = visitor();
+  await denied(getDocs(query(collection(nobody.db, 'profiles'), where('active', '==', true))));
+});
+
+test('the leader approves, and an unverified person cannot be approved', async () => {
+  await leader.call('reviewMember', { uid: ana.uid, action: 'approve' });
+  assert.equal(await status(ana, ana.uid), 'approved');
+  const { docs } = await getDocs(query(collection(ana.db, 'profiles'), where('active', '==', true)));
+  assert.deepEqual(docs.map((d) => d.data().username).sort(), ['ana', 'leader']);
+  assert.ok(!JSON.stringify(docs.map((d) => d.data())).includes('@'), 'profiles must not contain emails');
+  outsider = await signUp('outsider', { verified: false });
+  await assert.rejects(leader.call('reviewMember', { uid: outsider.uid, action: 'approve' }), /verified/);
+});
+
+test('signing in by username works, hides emails, and locks after repeated failures', async () => {
+  const v = visitor();
+  const { email } = await v.call('loginWithUsername', { username: 'Ana', password: PASSWORD });
+  await signInWithEmailAndPassword(v.auth, email, PASSWORD);
+  await assert.rejects(v.call('loginWithUsername', { username: 'nobody', password: 'x' }), /don’t match/);
+  for (let i = 0; i < 8; i++) await assert.rejects(v.call('loginWithUsername', { username: 'outsider', password: 'wrong' }), /don’t match/);
+  await assert.rejects(v.call('loginWithUsername', { username: 'outsider', password: PASSWORD }), /Too many tries/);
+});
+
+test('members edit only their own profile and photo, within limits', async () => {
+  const mine = doc(ana.db, 'profiles', ana.uid);
+  await updateDoc(mine, { bio: 'Hi', genre: 'Fantasy', topBooks: ['Piranesi', 'Emma', 'Dune'] });
+  await denied(updateDoc(mine, { topBooks: ['1', '2', '3', '4'] }));
+  await denied(updateDoc(mine, { active: false }));
+  await denied(updateDoc(mine, { username: 'leader' }));
+  await denied(updateDoc(doc(ana.db, 'profiles', leader.uid), { bio: 'hacked' }));
+  await setDoc(doc(ana.db, 'avatars', ana.uid), { data: jpeg });
+  await denied(setDoc(doc(ana.db, 'avatars', ana.uid), { data: 'data:image/svg+xml;base64,AAAA' }));
+  await denied(setDoc(doc(ana.db, 'avatars', leader.uid), { data: jpeg }));
+  await denied(getDoc(doc(outsider.db, 'avatars', ana.uid)));
+});
+
+test('a session made before connecting the calendar gets invites once it is connected', async () => {
+  await denied(setDoc(doc(ana.db, 'sessions', 'x'), session()));
+  await denied(setDoc(doc(leader.db, 'sessions', 'x'), session({ endsAt: Timestamp.fromMillis(0) })));
+  await setDoc(doc(leader.db, 'sessions', 'jan'), session());
+  await until(async () => (await getDoc(doc(leader.db, 'sessionSync', 'jan'))).data()?.calendar === 'not_connected', 'sync state');
+  await denied(ana.call('calendarConnectUrl'));
+
+  const { url } = await leader.call('calendarConnectUrl');
+  const state = new URL(url).searchParams.get('state');
+  const callback = (s) => fetch(`http://127.0.0.1:5001/demo-greads/asia-southeast1/calendarCallback?code=c&state=${s}`, { redirect: 'manual' });
+  assert.match((await callback('0'.repeat(48))).headers.get('location'), /calendar=expired/);
+  assert.match((await callback(state)).headers.get('location'), /calendar=connected/);
+  assert.match((await callback(state)).headers.get('location'), /calendar=expired/, 'a link works once');
+
+  assert.deepEqual(guests('Piranesi'), ['ana@example.com', 'leader@example.com']);
+  const event = events()[0];
+  assert.equal(event.location, 'Corner Cafe, 1 Sample St');
+  assert.match(event.description, /Book: Piranesi by Susanna Clarke\nSelected by: Ana/);
+  assert.equal(event.start.timeZone, 'Asia/Manila');
+  assert.equal(event.guestsCanSeeOtherGuests, false);
+  assert.equal(google.log.find((l) => l.method === 'POST' && l.path.endsWith('/events')).updates, 'all');
+  await denied(getDoc(doc(leader.db, 'private', 'calendar')));
+});
+
+test('someone approved later is invited, replies survive, and removal withdraws the invite and access', async () => {
+  const event = events()[0];
+  event.attendees.find((a) => a.email.startsWith('ana')).responseStatus = 'accepted';
+  const ben = await signUp('ben');
+  await leader.call('reviewMember', { uid: ben.uid, action: 'approve' });
+  await until(() => guests('Piranesi').includes('ben@example.com'), 'Ben to be invited');
+  assert.equal(events()[0].attendees.find((a) => a.email.startsWith('ana')).responseStatus, 'accepted');
+  await leader.call('reviewMember', { uid: ben.uid, action: 'reject' });
+  await until(() => !guests('Piranesi').includes('ben@example.com'), 'Ben to be uninvited');
+  await denied(getDocs(collection(ben.db, 'sessions')));
+  await denied(getDoc(doc(ana.db, 'profiles', ben.uid)));
+});
+
+const bookThreads = async () => (await getDocs(query(collection(ana.db, 'threads'), where('kind', '==', 'book')))).docs;
+
+test('each book gets exactly one thread, shared between its sessions', async () => {
+  assert.deepEqual((await bookThreads()).map((d) => d.data().title), ['Piranesi']);
+  await setDoc(doc(leader.db, 'sessions', 'jan2'), session({ book: 'PIRANESI ' }));
+  await until(async () => (await getDoc(doc(leader.db, 'sessionSync', 'jan2'))).data()?.threadId, 'second session');
+  assert.equal((await bookThreads()).length, 1);
+  await setDoc(doc(leader.db, 'sessions', 'feb'), session({ book: 'Ema', author: 'Jane Austen' }));
+  await until(async () => (await bookThreads()).length === 2, 'the February thread');
+  await updateDoc(doc(leader.db, 'sessions', 'feb'), { book: 'Emma' });
+  await until(async () => (await bookThreads()).some((d) => d.data().title === 'Emma'), 'the rename');
+  assert.equal((await bookThreads()).length, 2);
+});
+
+test('a past session is recorded without inviting anyone', async () => {
+  const past = Date.now() - 30 * 864e5;
+  await setDoc(doc(leader.db, 'sessions', 'nov'), session({ book: 'Kindred', startsAt: Timestamp.fromMillis(past), endsAt: Timestamp.fromMillis(past + 72e5) }));
+  await until(async () => (await getDoc(doc(leader.db, 'sessionSync', 'nov'))).data()?.calendar === 'past', 'past state');
+  assert.deepEqual(guests('Kindred'), []);
+  await setDoc(doc(leader.db, 'sessions/nov/photos/0'), { data: jpeg });
+  await denied(setDoc(doc(leader.db, 'sessions/nov/photos/3'), { data: jpeg }));
+  await denied(setDoc(doc(ana.db, 'sessions/nov/photos/1'), { data: jpeg }));
+  assert.equal((await getDoc(doc(ana.db, 'sessions/nov/photos/0'))).data().data, jpeg);
+});
+
+test('cancelling a session cancels the event and removes its unused thread', async () => {
+  await deleteDoc(doc(leader.db, 'sessions', 'feb'));
+  await until(() => events().find((e) => e.summary === 'GReads: Emma')?.status === 'cancelled', 'the cancellation');
+  await until(async () => !(await bookThreads()).some((d) => d.data().title === 'Emma'), 'thread removal');
+});
+
+test('members post, comment and react, but only as themselves', async () => {
+  const ref = await addDoc(collection(ana.db, 'threads'), thread(ana.uid));
+  await denied(addDoc(collection(ana.db, 'threads'), thread(leader.uid)));
+  await denied(addDoc(collection(ana.db, 'threads'), thread(ana.uid, { kind: 'book' })));
+  await denied(addDoc(collection(outsider.db, 'threads'), thread(outsider.uid)));
+
+  const asLeader = doc(leader.db, 'threads', ref.id);
+  const c = await addDoc(collection(asLeader, 'comments'), comment(leader.uid));
+  await until(async () => (await getDoc(ref)).data().commentCount === 1, 'comment count');
+  await denied(addDoc(collection(asLeader, 'comments'), comment(ana.uid)));
+
+  const asAna = doc(ana.db, c.path);
+  await updateDoc(asAna, { [`reactions.${ana.uid}`]: '❤️' });
+  await updateDoc(asAna, { [`reactions.${ana.uid}`]: '📚' });
+  await denied(updateDoc(asAna, { [`reactions.${ana.uid}`]: 'rude' }));
+  await denied(updateDoc(asAna, { [`reactions.${leader.uid}`]: '👍' }));
+  await denied(updateDoc(asAna, { body: 'changed' }));
+  await updateDoc(asAna, { [`reactions.${ana.uid}`]: deleteField() });
+  await denied(deleteDoc(asAna));
+  await denied(deleteDoc(doc(ana.db, 'threads', (await bookThreads())[0].id)));
+
+  await deleteDoc(ref);
+  await until(async () => (await getDocs(collection(ana.db, `threads/${ref.id}/comments`))).empty, 'comment cleanup');
+});
+
+test('a lost Google connection is reported to the leader', async () => {
+  google.state.refuseRefresh = true;
+  await updateDoc(doc(leader.db, 'sessions', 'jan'), { details: 'New plan' });
+  await until(async () => (await getDoc(doc(leader.db, 'sessionSync', 'jan'))).data()?.calendar === 'failed', 'failed state');
+  const settings = (await getDoc(doc(leader.db, 'settings', 'calendar'))).data();
+  assert.equal(settings.connected, false);
+  assert.match(settings.error, /Connect it again/);
+});

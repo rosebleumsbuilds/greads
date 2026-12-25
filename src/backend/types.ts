@@ -1,0 +1,77 @@
+export type Status = 'unverified' | 'pending' | 'approved' | 'rejected';
+
+export interface Account { uid: string; email: string; username: string; displayName: string; status: Status; role: 'member' | 'admin' }
+/** Signed-in person. `account` is null until they choose a username. */
+export interface Me { uid: string; email: string; emailVerified: boolean; name: string; account: Account | null }
+
+export interface ProfileEdit { displayName: string; bio: string; genre: string; topBooks: string[] }
+export interface Profile extends ProfileEdit { uid: string; username: string }
+
+export interface SessionEdit {
+  book: string; author: string; selectedBy: string;
+  startsAt: number; endsAt: number; timeZone: string;
+  venue: string; address: string; lat: number | null; lng: number | null; details: string;
+}
+export interface Session extends SessionEdit { id: string }
+export interface SessionSync {
+  calendar?: 'sent' | 'not_connected' | 'failed' | 'past'; invited?: number; error?: string | null;
+}
+
+export type Reactions = Record<string, string>;
+export interface Thread {
+  id: string; kind: 'book' | 'member'; title: string; body: string; bookAuthor?: string; authorId: string | null;
+  createdAt: number; lastActivityAt: number; commentCount: number; reactions: Reactions;
+}
+export interface Comment { id: string; body: string; authorId: string; createdAt: number; reactions: Reactions }
+
+export interface CalendarSettings { connected: boolean; error: string | null }
+export type ReviewAction = 'approve' | 'reject' | 'makeLeader' | 'makeMember';
+
+type Stop = () => void;
+type OnError = (e: Error) => void;
+
+export interface Backend {
+  watchMe(cb: (me: Me | null) => void): Stop;
+  register(p: { email: string; username: string; displayName: string; password: string }): Promise<void>;
+  signIn(identifier: string, password: string): Promise<void>;
+  signInWithGoogle(): Promise<void>;
+  sendSignInLink(email: string): Promise<void>;
+  isSignInLink(): boolean;
+  /** Finishes an emailed link. Returns false when the email address is needed because the link was opened on another device. */
+  finishSignInLink(email?: string): Promise<boolean>;
+  chooseUsername(p: { username: string; displayName: string }): Promise<void>;
+  resendVerification(): Promise<void>;
+  /** Re-checks whether the email has been verified yet. */
+  refresh(): Promise<void>;
+  resetPassword(email: string): Promise<void>;
+  signOut(): Promise<void>;
+
+  watchProfiles(cb: (p: Profile[]) => void, onError: OnError): Stop;
+  saveProfile(p: ProfileEdit): Promise<void>;
+  getAvatar(uid: string): Promise<string | null>;
+  setAvatar(jpeg: string | null): Promise<void>;
+
+  watchSessions(cb: (s: Session[]) => void, onError: OnError): Stop;
+  saveSession(id: string | null, s: SessionEdit): Promise<string>;
+  deleteSession(id: string): Promise<void>;
+  /** Three slots; an empty slot is null. */
+  getPhotos(sessionId: string): Promise<(string | null)[]>;
+  setPhoto(sessionId: string, slot: number, jpeg: string | null): Promise<void>;
+
+  watchThreads(count: number, cb: (t: Thread[]) => void, onError: OnError): Stop;
+  watchThread(id: string, cb: (t: Thread | null) => void, onError: OnError): Stop;
+  watchComments(id: string, count: number, cb: (c: Comment[]) => void, onError: OnError): Stop;
+  createThread(title: string, body: string): Promise<string>;
+  deleteThread(id: string): Promise<void>;
+  addComment(threadId: string, body: string): Promise<void>;
+  deleteComment(threadId: string, commentId: string): Promise<void>;
+  react(threadId: string, commentId: string | null, emoji: string | null): Promise<void>;
+
+  watchAccounts(cb: (a: Account[]) => void, onError: OnError): Stop;
+  review(uid: string, action: ReviewAction): Promise<void>;
+  watchCalendar(cb: (c: CalendarSettings) => void, onError: OnError): Stop;
+  connectCalendar(): Promise<void>;
+  disconnectCalendar(): Promise<void>;
+  watchSync(cb: (s: Record<string, SessionSync>) => void, onError: OnError): Stop;
+  resendInvites(sessionId: string): Promise<void>;
+}

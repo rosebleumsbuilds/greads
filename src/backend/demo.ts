@@ -1,0 +1,148 @@
+// Sample data held in memory, for the preview build only. Nothing is sent or saved.
+import type { Account, Backend, CalendarSettings, Comment, Me, Profile, Session, SessionSync, Thread } from './types';
+
+const DAY = 864e5;
+const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const id = () => Math.random().toString(36).slice(2, 10);
+
+const person = (uid: string, displayName: string, status: Account['status'] = 'approved', role: Account['role'] = 'member'): Account =>
+  ({ uid, displayName, username: uid, email: `${uid}@example.com`, status, role });
+
+const s = {
+  me: 'rose',
+  accounts: [
+    person('rose', 'Rose', 'approved', 'admin'), person('mika', 'Mika Tan'), person('jo.reads', 'Jo Alvarez'),
+    person('theo', 'Theo Lim'), person('paperback_pia', 'Pia Cruz'), person('nadia', 'Nadia Khan', 'pending'), person('sam', 'Sam Ortega', 'pending'),
+  ],
+  profiles: [
+    { uid: 'rose', username: 'rose', displayName: 'Rose', bio: '', genre: '', topBooks: [] },
+    { uid: 'mika', username: 'mika', displayName: 'Mika Tan', bio: 'Reads on the train, cries on the train. Always up for a book with a map in the front.', genre: 'Fantasy', topBooks: ['Piranesi', 'The Fifth Season', 'Howl’s Moving Castle'] },
+    { uid: 'jo.reads', username: 'jo.reads', displayName: 'Jo Alvarez', bio: 'Here for the arguments and the carrot cake.', genre: 'Literary fiction', topBooks: ['Beloved', 'The Remains of the Day', 'Pachinko'] },
+    { uid: 'theo', username: 'theo', displayName: 'Theo Lim', bio: 'Slow reader, strong opinions.', genre: 'Science fiction', topBooks: ['Kindred', 'The Left Hand of Darkness', 'Station Eleven'] },
+    { uid: 'paperback_pia', username: 'paperback_pia', displayName: 'Pia Cruz', bio: 'I will lend you anything except my copy of Rebecca.', genre: 'Mystery', topBooks: ['Rebecca', 'And Then There Were None', 'The Secret History'] },
+  ] as Profile[],
+  sessions: [
+    ['s1', 'Tomorrow, and Tomorrow, and Tomorrow', 'Gabrielle Zevin', 'Theo', 16, 'Lantern Coffee', 14.5636, 121.0297, 'Read up to the end. Bring one game you loved as a kid.'],
+    ['s2', 'Piranesi', 'Susanna Clarke', 'Mika', -13, 'Second Shelf Cafe', 14.5531, 121.0506, 'Mika brought a hand-drawn map of the House.'],
+    ['s3', 'Pachinko', 'Min Jin Lee', 'Jo', -41, 'Corner Table', 14.5764, 121.0341, 'Our longest session yet. Nobody agreed about Hansu.'],
+    ['s4', 'Rebecca', 'Daphne du Maurier', 'Pia', -76, 'Second Shelf Cafe', 14.5531, 121.0506, 'Everyone wore black.'],
+    ['s5', 'Kindred', 'Octavia E. Butler', 'Theo', -104, 'Kettle & Spine', 14.5842, 121.0563, 'A quiet, serious one.'],
+  ].map(([sid, book, author, selectedBy, days, venue, lat, lng, details]) => ({
+    id: sid, book, author, selectedBy, startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', lat, lng, details,
+  })) as Session[],
+  threads: [] as Thread[],
+  comments: {} as Record<string, Comment[]>,
+  avatars: {} as Record<string, string>,
+  photos: {} as Record<string, (string | null)[]>,
+  calendar: { connected: true, error: null } as CalendarSettings,
+  sync: { s1: { calendar: 'sent', invited: 5 } } as Record<string, SessionSync>,
+};
+for (const x of s.sessions) {
+  s.threads.push({ id: `t-${x.id}`, kind: 'book', title: x.book, bookAuthor: x.author, body: '', authorId: null, createdAt: x.startsAt - 25 * DAY, lastActivityAt: x.startsAt - 20 * DAY, commentCount: 0, reactions: {} });
+}
+const say = (thread: string, authorId: string, body: string, hoursAgo: number, reactions = {}) => {
+  const t = s.threads.find((x) => x.id === thread)!;
+  (s.comments[thread] ??= []).push({ id: id(), authorId, body, createdAt: Date.now() - hoursAgo * 36e5, reactions });
+  t.commentCount++; t.lastActivityAt = Math.max(t.lastActivityAt, Date.now() - hoursAgo * 36e5);
+};
+s.threads.push({ id: 't-cafe', kind: 'member', title: 'Cafes with big tables?', body: 'We were nine last time and it got tight. Where should we try next?', authorId: 'jo.reads', createdAt: Date.now() - 50 * 36e5, lastActivityAt: 0, commentCount: 0, reactions: { mika: '👍' } });
+say('t-s1', 'theo', 'I picked this one. It’s about making games, but really it’s about friendship.', 30, { mika: '❤️', rose: '📚' });
+say('t-s1', 'mika', 'Chapter seven. That’s all I’ll say.', 9, { theo: '😮', 'jo.reads': '😢', paperback_pia: '😮' });
+say('t-s1', 'paperback_pia', 'No spoilers please, I’m on page 40!', 3, { mika: '😂' });
+say('t-s2', 'jo.reads', 'I still think the House was kind to him.', 200, { mika: '❤️' });
+say('t-cafe', 'theo', 'Lantern Coffee has a long table upstairs if you call ahead.', 26, { 'jo.reads': '👍' });
+
+/** Little drawn cafe scenes standing in for real photos. */
+function scene(wall: string, table: string, book: string) {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+  const g = c.getContext('2d')!;
+  const box = (fill: string, x: number, y: number, w: number, h: number) => { g.fillStyle = fill; g.fillRect(x, y, w, h); };
+  const dot = (fill: string, x: number, y: number, rx: number, ry: number) => { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
+  box(wall, 0, 0, 640, 480); box('#ffffff55', 60, 50, 220, 170); box(wall, 166, 50, 8, 170);
+  box('#2c1338', 470, 0, 4, 90); dot('#ffcf33', 472, 110, 56, 34); box(wall, 410, 112, 130, 40);
+  box(table, 0, 310, 640, 170); box('#00000022', 0, 310, 640, 10);
+  box(book, 120, 350, 190, 34); box('#fff', 126, 384, 180, 8); box('#2c1338', 104, 392, 210, 30); box('#fff', 110, 422, 200, 8);
+  dot('#00000022', 456, 432, 96, 20); dot('#fff', 450, 420, 90, 22); box('#fff', 404, 340, 92, 66); dot('#fff', 450, 404, 46, 16); dot('#6b3a1f', 450, 342, 46, 13);
+  g.strokeStyle = '#fff'; g.lineWidth = 12; g.beginPath(); g.arc(500, 372, 20, -1.4, 1.4); g.stroke();
+  return c.toDataURL('image/jpeg', 0.8);
+}
+const looks = [['#f2a7a0', '#8a4b2d', '#d6215b'], ['#8fc7c0', '#a86b3c', '#ffcf33'], ['#c9b4e2', '#70402a', '#2f8f83']];
+s.sessions.filter((x) => x.startsAt < Date.now()).forEach((x, i) => {
+  s.photos[x.id] = looks.map((_, k) => (k === 2 && i % 2 ? null : scene(...(looks[(i + k) % 3] as [string, string, string]))));
+});
+
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((f) => f());
+const watch = <T,>(read: () => T, cb: (v: T) => void) => {
+  const run = () => cb(read()); listeners.add(run); queueMicrotask(run); return () => { listeners.delete(run); };
+};
+const find = (uid: string) => s.accounts.find((a) => a.uid === uid);
+const active = () => s.profiles.filter((p) => find(p.uid)?.status === 'approved').map((p) => ({ ...p }));
+
+/** The preview's "View as" control. */
+export function viewAs(who: 'leader' | 'member' | 'visitor') { s.me = who === 'leader' ? 'rose' : who === 'member' ? 'mika' : ''; changed(); }
+
+const backend: Backend = {
+  watchMe: (cb) => watch<Me | null>(() => {
+    const a = find(s.me);
+    return a ? { uid: a.uid, email: a.email, emailVerified: a.status !== 'unverified', name: a.displayName, account: { ...a } } : null;
+  }, cb),
+  async register(p) {
+    if (find(p.username.toLowerCase())) throw new Error('That username is taken. Try another.');
+    s.accounts.push({ ...person(p.username.toLowerCase(), p.displayName, 'unverified'), email: p.email }); s.me = p.username.toLowerCase(); changed();
+  },
+  async signIn(who) {
+    const a = s.accounts.find((x) => x.uid === who.toLowerCase() || x.email === who); if (!a) throw new Error('In this preview, sign in as “mika” with any password, or register.');
+    s.me = a.uid; changed();
+  },
+  async signInWithGoogle() { s.me = 'mika'; changed(); },
+  async sendSignInLink() {}, isSignInLink: () => false, async finishSignInLink() { return true; },
+  async chooseUsername() {}, async resendVerification() {},
+  async refresh() {}, async resetPassword() {},
+  async signOut() { s.me = ''; changed(); },
+  watchProfiles: (cb) => watch(active, cb),
+  async saveProfile(p) { Object.assign(s.profiles.find((x) => x.uid === s.me)!, p); changed(); },
+  async getAvatar(uid) { return s.avatars[uid] ?? null; },
+  async setAvatar(j) { if (j) s.avatars[s.me] = j; else delete s.avatars[s.me]; },
+  watchSessions: (cb) => watch(() => [...s.sessions].sort((a, b) => b.startsAt - a.startsAt), cb),
+  async saveSession(sid, e) {
+    const saved = { ...e, id: sid ?? id() };
+    s.sessions = [...s.sessions.filter((x) => x.id !== sid), saved];
+    if (!s.threads.some((t) => t.kind === 'book' && t.title === e.book)) s.threads.push({ id: `t-${saved.id}-${id()}`, kind: 'book', title: e.book, bookAuthor: e.author, body: '', authorId: null, createdAt: Date.now(), lastActivityAt: Date.now(), commentCount: 0, reactions: {} });
+    s.sync[saved.id] = e.endsAt < Date.now() ? { calendar: 'past' } : { calendar: 'sent', invited: active().length };
+    changed(); return saved.id;
+  },
+  async deleteSession(sid) { s.sessions = s.sessions.filter((x) => x.id !== sid); changed(); },
+  async getPhotos(sid) { return s.photos[sid] ?? [null, null, null]; },
+  async setPhoto(sid, slot, j) { const p = [...(s.photos[sid] ?? [null, null, null])]; p[slot] = j; s.photos[sid] = p; },
+  watchThreads: (n, cb) => watch(() => [...s.threads].sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, n), cb),
+  watchThread: (tid, cb) => watch(() => { const t = s.threads.find((x) => x.id === tid); return t ? { ...t } : null; }, cb),
+  watchComments: (tid, n, cb) => watch(() => (s.comments[tid] ?? []).slice(-n), cb),
+  async createThread(title, body) {
+    const t = id(); s.threads.push({ id: t, kind: 'member', title, body, authorId: s.me, createdAt: Date.now(), lastActivityAt: Date.now(), commentCount: 0, reactions: {} }); changed(); return t;
+  },
+  async deleteThread(tid) { s.threads = s.threads.filter((t) => t.id !== tid); changed(); },
+  async addComment(tid, body) { say(tid, s.me, body, 0); changed(); },
+  async deleteComment(tid, cid) { s.comments[tid] = s.comments[tid].filter((c) => c.id !== cid); s.threads.find((t) => t.id === tid)!.commentCount--; changed(); },
+  async react(tid, cid, emoji) {
+    const item = cid ? s.comments[tid].find((c) => c.id === cid)! : s.threads.find((t) => t.id === tid)!;
+    const next = { ...item.reactions }; if (emoji) next[s.me] = emoji; else delete next[s.me]; item.reactions = next; changed();
+  },
+  watchAccounts: (cb) => watch(() => s.accounts.map((a) => ({ ...a })), cb),
+  async review(uid, action) {
+    const a = find(uid)!;
+    if (action === 'approve') { a.status = 'approved'; if (!s.profiles.some((p) => p.uid === uid)) s.profiles.push({ uid, username: a.username, displayName: a.displayName, bio: '', genre: '', topBooks: [] }); }
+    if (action === 'reject') { a.status = 'rejected'; a.role = 'member'; }
+    if (action === 'makeLeader') a.role = 'admin'; if (action === 'makeMember') a.role = 'member';
+    for (const x of Object.values(s.sync)) if (x.calendar === 'sent') x.invited = active().length;
+    changed();
+  },
+  watchCalendar: (cb) => watch(() => ({ ...s.calendar }), cb),
+  async connectCalendar() { s.calendar = { connected: true, error: null }; changed(); },
+  async disconnectCalendar() { s.calendar = { connected: false, error: null }; changed(); },
+  watchSync: (cb) => watch(() => ({ ...s.sync }), cb),
+  async resendInvites() {},
+};
+export default backend;
+export const errorText = (e: unknown) => (e as Error).message;

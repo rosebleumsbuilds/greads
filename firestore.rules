@@ -1,0 +1,117 @@
+rules_version = '2';
+
+// Everything is closed unless a rule below opens it. Account status, roles, usernames,
+// and calendar credentials are only ever written by the functions, never by a browser.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function uid() { return request.auth.uid; }
+    function account() { return get(/databases/$(database)/documents/users/$(uid())).data; }
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/users/$(uid()))
+        && account().status == 'approved';
+    }
+    function isLeader() { return isMember() && account().role == 'admin'; }
+
+    function text(value, max) { return value is string && value.size() <= max; }
+    function filled(value, max) { return text(value, max) && value.size() > 0; }
+    function jpeg(value, max) {
+      return value is string && value.size() <= max && value.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$');
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // A reaction is stored as reactions[uid] = emoji, so a member can only touch their own entry.
+    function onlyMyReaction() {
+      return changed().hasOnly(['reactions'])
+        && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([uid()])
+        && (!(uid() in request.resource.data.reactions)
+            || request.resource.data.reactions[uid()] in ['❤️', '👍', '😂', '😮', '😢', '📚']);
+    }
+
+    match /users/{id} {
+      allow get: if request.auth != null && uid() == id;
+      allow read: if isLeader();
+    }
+
+    match /profiles/{id} {
+      function top3(b) {
+        return b is list && b.size() <= 3
+          && (b.size() < 1 || text(b[0], 150))
+          && (b.size() < 2 || text(b[1], 150))
+          && (b.size() < 3 || text(b[2], 150));
+      }
+      allow read: if isMember() && resource.data.active == true;
+      allow update: if isMember() && uid() == id
+        && changed().hasOnly(['displayName', 'bio', 'genre', 'topBooks'])
+        && filled(request.resource.data.displayName, 60)
+        && text(request.resource.data.bio, 600)
+        && text(request.resource.data.genre, 60)
+        && top3(request.resource.data.topBooks);
+    }
+
+    match /avatars/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember() && uid() == id
+        && request.resource.data.keys().hasOnly(['data'])
+        && jpeg(request.resource.data.data, 200000);
+      allow delete: if (isMember() && uid() == id) || isLeader();
+    }
+
+    match /sessions/{id} {
+      function valid(s) {
+        return s.keys().hasOnly(['book', 'author', 'selectedBy', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'lat', 'lng', 'details'])
+          && filled(s.book, 200) && text(s.author, 200) && text(s.selectedBy, 100)
+          && s.startsAt is timestamp && s.endsAt is timestamp && s.endsAt > s.startsAt
+          && filled(s.timeZone, 60)
+          && filled(s.venue, 200) && text(s.address, 400) && text(s.details, 3000)
+          && ((s.lat == null && s.lng == null)
+              || (s.lat is number && s.lat >= -90 && s.lat <= 90 && s.lng is number && s.lng >= -180 && s.lng <= 180));
+      }
+      allow read: if isMember();
+      allow create, update: if isLeader() && valid(request.resource.data);
+      allow delete: if isLeader();
+
+      match /photos/{slot} {
+        allow read: if isMember();
+        allow create, update: if isLeader() && slot in ['0', '1', '2']
+          && request.resource.data.keys().hasOnly(['data'])
+          && jpeg(request.resource.data.data, 700000);
+        allow delete: if isLeader();
+      }
+    }
+
+    match /threads/{id} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['kind', 'title', 'body', 'authorId', 'createdAt', 'lastActivityAt', 'commentCount', 'reactions'])
+        && request.resource.data.kind == 'member'
+        && request.resource.data.authorId == uid()
+        && filled(request.resource.data.title, 150)
+        && text(request.resource.data.body, 5000)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastActivityAt == request.time
+        && request.resource.data.commentCount == 0
+        && request.resource.data.reactions == {};
+      allow update: if isMember() && onlyMyReaction();
+      allow delete: if isLeader() || (isMember() && resource.data.kind == 'member' && resource.data.authorId == uid());
+
+      match /comments/{commentId} {
+        allow read: if isMember();
+        allow create: if isMember()
+          && exists(/databases/$(database)/documents/threads/$(id))
+          && request.resource.data.keys().hasOnly(['body', 'authorId', 'createdAt', 'reactions'])
+          && request.resource.data.authorId == uid()
+          && filled(request.resource.data.body, 3000)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.reactions == {};
+        allow update: if isMember() && onlyMyReaction();
+        allow delete: if isLeader() || (isMember() && resource.data.authorId == uid());
+      }
+    }
+
+    match /sessionSync/{id} { allow read: if isLeader(); }
+    match /settings/{id} { allow read: if isLeader(); }
+  }
+}
