@@ -5,7 +5,6 @@
   ],
   "fieldOverrides": [
     { "collectionGroup": "avatars", "fieldPath": "data", "indexes": [] },
-    { "collectionGroup": "photos", "fieldPath": "data", "indexes": [] },
     { "collectionGroup": "threads", "fieldPath": "reactions", "indexes": [] },
     { "collectionGroup": "comments", "fieldPath": "reactions", "indexes": [] }
   ]

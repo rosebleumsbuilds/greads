@@ -102,7 +102,12 @@ test('a session made before connecting the calendar gets invites once it is conn
   const state = new URL(url).searchParams.get('state');
   const callback = (s) => fetch(`http://127.0.0.1:5001/demo-greads/asia-southeast1/calendarCallback?code=c&state=${s}`, { redirect: 'manual' });
   assert.match((await callback('0'.repeat(48))).headers.get('location'), /calendar=expired/);
+  google.state.allowDrive = false;
+  const { url: other } = await leader.call('calendarConnectUrl');
+  assert.match((await callback(new URL(other).searchParams.get('state'))).headers.get('location'), /calendar=nophotos/);
+  google.state.allowDrive = true;
   assert.match((await callback(state)).headers.get('location'), /calendar=connected/);
+  assert.equal(google.log.filter((l) => l.method === 'POST' && l.path.endsWith('/calendars')).length, 1, 'reconnecting reuses the calendar');
   assert.match((await callback(state)).headers.get('location'), /calendar=expired/, 'a link works once');
 
   assert.deepEqual(guests('Piranesi'), ['ana@example.com', 'leader@example.com']);
@@ -147,10 +152,54 @@ test('a past session is recorded without inviting anyone', async () => {
   await setDoc(doc(leader.db, 'sessions', 'nov'), session({ book: 'Kindred', startsAt: Timestamp.fromMillis(past), endsAt: Timestamp.fromMillis(past + 72e5) }));
   await until(async () => (await getDoc(doc(leader.db, 'sessionSync', 'nov'))).data()?.calendar === 'past', 'past state');
   assert.deepEqual(guests('Kindred'), []);
-  await setDoc(doc(leader.db, 'sessions/nov/photos/0'), { data: jpeg });
-  await denied(setDoc(doc(leader.db, 'sessions/nov/photos/3'), { data: jpeg }));
-  await denied(setDoc(doc(ana.db, 'sessions/nov/photos/1'), { data: jpeg }));
-  assert.equal((await getDoc(doc(ana.db, 'sessions/nov/photos/0'))).data().data, jpeg);
+});
+
+const driveFiles = () => [...google.state.files.values()];
+const photosOf = async (v, id) => (await getDocs(collection(v.db, `sessions/${id}/photos`))).docs;
+
+test('members add photos to the leader’s Drive, all in one folder per session', async () => {
+  await Promise.all([ana.call('addPhoto', { sessionId: 'nov', jpeg }), leader.call('addPhoto', { sessionId: 'nov', jpeg })]);
+  const folders = driveFiles().filter((f) => f.mimeType);
+  assert.equal(folders.length, 2, 'one club folder and one session folder, even when two people upload at once');
+  assert.match(folders[1].name, /^\d{4}-\d\d-\d\d Kindred, Corner Cafe$/);
+  assert.deepEqual(folders[1].parents, [folders[0].id]);
+  const saved = driveFiles().filter((f) => f.content);
+  assert.ok(saved.every((f) => f.parents[0] === folders[1].id));
+  assert.ok(saved.some((f) => f.name.endsWith('Kindred, by ana.jpg')));
+  const [first] = await photosOf(ana, 'nov');
+  assert.equal((await ana.call('getPhoto', { sessionId: 'nov', photoId: first.id })).jpeg, jpeg);
+});
+
+test('members can’t change, delete or plant photos, not even their own', async () => {
+  const own = (await photosOf(ana, 'nov')).find((d) => d.data().authorId === ana.uid);
+  const count = driveFiles().length;
+  await denied(ana.call('deletePhoto', { sessionId: 'nov', photoId: own.id }));
+  await denied(deleteDoc(own.ref));
+  await denied(updateDoc(own.ref, { authorId: leader.uid }));
+  await denied(setDoc(doc(ana.db, 'sessions/nov/photos/other-file'), { authorId: ana.uid }));
+  await denied(outsider.call('addPhoto', { sessionId: 'nov', jpeg }));
+  await denied(outsider.call('getPhoto', { sessionId: 'nov', photoId: own.id }));
+  await denied(visitor().call('getPhoto', { sessionId: 'nov', photoId: own.id }));
+  assert.equal((await ana.call('getPhoto', { sessionId: 'nov', photoId: 'other-file' })).jpeg, null);
+  await assert.rejects(ana.call('addPhoto', { sessionId: 'jan', jpeg }), /once the session starts/);
+  await assert.rejects(ana.call('addPhoto', { sessionId: 'nov', jpeg: 'data:image/jpeg;base64,PHN2Zz4=' }), /isn’t a photo/);
+  assert.equal(driveFiles().length, count);
+  assert.ok(driveFiles().every((f) => !f.trashed));
+});
+
+test('the leader can remove a photo, and deleting one in Drive hides it in the app', async () => {
+  const [a, b] = await photosOf(leader, 'nov');
+  await leader.call('deletePhoto', { sessionId: 'nov', photoId: a.id });
+  assert.equal(google.state.files.get(a.id).trashed, true);
+  assert.equal((await photosOf(ana, 'nov')).length, 1);
+  google.state.files.get(b.id).trashed = true;
+  assert.equal((await ana.call('getPhoto', { sessionId: 'nov', photoId: b.id })).jpeg, null);
+  google.state.files.get(b.id).trashed = false;
+  assert.equal((await ana.call('getPhoto', { sessionId: 'nov', photoId: b.id })).jpeg, jpeg);
+  for (const f of driveFiles()) f.trashed = true; // the leader bins the whole folder
+  const { id } = await ana.call('addPhoto', { sessionId: 'nov', jpeg });
+  const parent = google.state.files.get(google.state.files.get(id).parents[0]);
+  assert.equal(parent.trashed, false, 'a new folder is made');
 });
 
 test('cancelling a session cancels the event and removes its unused thread', async () => {

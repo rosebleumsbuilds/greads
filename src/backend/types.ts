@@ -24,7 +24,9 @@ export interface Thread {
 }
 export interface Comment { id: string; body: string; authorId: string; createdAt: number; reactions: Reactions }
 
-export interface CalendarSettings { connected: boolean; error: string | null }
+export interface Photo { id: string; authorId: string; createdAt: number }
+/** `photos` is whether Google Drive is connected too. */
+export interface CalendarSettings { connected: boolean; photos: boolean; error: string | null }
 export type ReviewAction = 'approve' | 'reject' | 'makeLeader' | 'makeMember';
 
 type Stop = () => void;
@@ -54,9 +56,12 @@ export interface Backend {
   watchSessions(cb: (s: Session[]) => void, onError: OnError): Stop;
   saveSession(id: string | null, s: SessionEdit): Promise<string>;
   deleteSession(id: string): Promise<void>;
-  /** Three slots; an empty slot is null. */
-  getPhotos(sessionId: string): Promise<(string | null)[]>;
-  setPhoto(sessionId: string, slot: number, jpeg: string | null): Promise<void>;
+  /** Oldest first. */
+  watchPhotos(sessionId: string, cb: (p: Photo[]) => void, onError: OnError): Stop;
+  /** Null when the photo is no longer in the Drive folder. */
+  getPhoto(sessionId: string, photoId: string): Promise<string | null>;
+  addPhoto(sessionId: string, jpeg: string): Promise<void>;
+  deletePhoto(sessionId: string, photoId: string): Promise<void>;
 
   watchThreads(count: number, cb: (t: Thread[]) => void, onError: OnError): Stop;
   watchThread(id: string, cb: (t: Thread | null) => void, onError: OnError): Stop;

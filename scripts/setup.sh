@@ -31,7 +31,7 @@ URL="https://$PROJECT.web.app"
 say 'Turning on the Google services the app uses'
 gcloud services enable --project "$PROJECT" firebase.googleapis.com firestore.googleapis.com identitytoolkit.googleapis.com \
   cloudfunctions.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com artifactregistry.googleapis.com \
-  cloudbuild.googleapis.com secretmanager.googleapis.com firebasehosting.googleapis.com calendar-json.googleapis.com \
+  cloudbuild.googleapis.com secretmanager.googleapis.com firebasehosting.googleapis.com calendar-json.googleapis.com drive.googleapis.com \
   maps-backend.googleapis.com places.googleapis.com apikeys.googleapis.com
 
 say "Database ($REGION)"

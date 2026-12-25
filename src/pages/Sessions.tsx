@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
-import type { Session, SessionEdit, SessionSync } from '../backend/types';
+import type { CalendarSettings, Photo, Session, SessionEdit, SessionSync } from '../backend/types';
 import { Confirm, Cover, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
 import { PlacePicker } from './MapPage';
 
@@ -49,12 +49,73 @@ const SessionList = ({ items }: { items: Session[] }) => (
   </ul>
 );
 
-export function Photos({ id, book }: { id: string; book: string }) {
-  const [photos, setPhotos] = useState<(string | null)[] | null>(null);
-  useEffect(() => { let live = true; setPhotos(null); backend.getPhotos(id).then((p) => live && setPhotos(p), () => live && setPhotos([])); return () => { live = false; }; }, [id]);
-  const shown = photos?.filter((p): p is string => !!p) ?? [];
-  if (!shown.length) return null;
-  return <div className="photos" tabIndex={0} role="group" aria-label="Session photos">{shown.map((p, i) => <img key={i} src={p} alt={`Photo ${i + 1} from the ${book} session`} />)}</div>;
+const loaded = new Map<string, Promise<string | null>>();
+export const forgetPhotos = () => loaded.clear();
+
+/** Fetches the photo only when it is about to be seen. Draws nothing if it was removed from Drive. */
+function PhotoImage({ sessionId, photo, alt }: { sessionId: string; photo: Photo; alt: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [src, setSrc] = useState<string | null | undefined>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      seen.disconnect();
+      if (!loaded.has(photo.id)) loaded.set(photo.id, backend.getPhoto(sessionId, photo.id));
+      loaded.get(photo.id)!.then((v) => live && setSrc(v), () => { loaded.delete(photo.id); if (live) setFailed(true); });
+    }, { rootMargin: '300px' });
+    seen.observe(box.current!);
+    return () => { live = false; seen.disconnect(); };
+  }, [sessionId, photo.id]);
+  if (src) return <img src={src} alt={alt} />;
+  return <div ref={box} className="photo-wait" hidden={src === null}>{failed ? 'This photo couldn’t load' : ''}</div>;
+}
+
+const usePhotos = (id: string) => useLive<Photo[]>((cb, err) => backend.watchPhotos(id, cb, err), [id]);
+
+/** The first three, for the map. */
+export function PhotoStrip({ id, book }: { id: string; book: string }) {
+  const { value } = usePhotos(id);
+  if (!value?.length) return null;
+  return <div className="photos" tabIndex={0} role="group" aria-label="Session photos">{value.slice(0, 3).map((p, i) => <PhotoImage key={p.id} sessionId={id} photo={p} alt={`Photo ${i + 1} from the ${book} session`} />)}</div>;
+}
+
+function Album({ s }: { s: Session }) {
+  const { byId, isLeader } = useClub();
+  const { value, error: loadError } = usePhotos(s.id);
+  const google = useLive<CalendarSettings>((cb, err) => backend.watchCalendar(cb, err), []);
+  const { error, run, setError } = useAction();
+  const [progress, setProgress] = useState<string | null>(null);
+  if (s.startsAt > Date.now()) return null;
+
+  const add = async (files: File[]) => {
+    setError(null);
+    const unreadable: string[] = [];
+    for (const [i, file] of files.entries()) {
+      setProgress(files.length > 1 ? `Adding ${i + 1} of ${files.length}…` : 'Adding…');
+      let jpeg: string;
+      try { jpeg = await toJpeg(file, 2000, 3_000_000); } catch { unreadable.push(file.name); continue; }
+      if (!await run(() => backend.addPhoto(s.id, jpeg))) return setProgress(null);
+    }
+    setProgress(null);
+    if (unreadable.length) setError(`Couldn’t read ${unreadable.join(', ')}. Try a JPEG or PNG.`);
+  };
+  return (
+    <section>
+      <div className="title-row"><h2>Photos</h2>
+        {google.value?.photos && <label className={`button outline${progress ? ' busy' : ''}`}>{progress ?? 'Add photos'}<input className="sr" type="file" accept="image/*" multiple disabled={!!progress}
+          onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void add(files); }} /></label>}</div>
+      {google.value && !google.value.photos && <p className="note">{isLeader ? <><Link to="/admin">Connect Google Drive</Link> so members can add photos.</> : 'Photos are off until the leader connects Google Drive.'}</p>}
+      <Problem>{error ?? loadError}</Problem>
+      {value?.length === 0 && google.value?.photos && <p className="muted">No photos yet. Any member can add some.</p>}
+      <ul className="album">{value?.map((p, i) => (
+        <li key={p.id}><PhotoImage sessionId={s.id} photo={p} alt={`Photo ${i + 1} from the ${s.book} session`} />
+          <div><small>{byId.get(p.authorId)?.displayName ?? 'Former member'}</small>
+            {isLeader && <Confirm label="Remove" question="Remove this photo? It goes to the bin in your Google Drive." yes="Remove photo" onYes={() => backend.deletePhoto(s.id, p.id)} />}</div></li>))}</ul>
+      {google.value?.photos && <small>Photos can’t be changed or deleted once added. Ask the leader to take one down.</small>}
+    </section>
+  );
 }
 
 export function SessionPage() {
@@ -73,12 +134,12 @@ export function SessionPage() {
         <dt>Venue</dt><dd>{s.venue}{s.address && <><br />{s.address}</>}<br /><a href={directions(s)} target="_blank" rel="noreferrer">Open in Google Maps</a></dd>
         {s.details && <><dt>Details</dt><dd className="prose">{s.details}</dd></>}
       </dl>
-      <Photos id={s.id} book={s.book} />
+      <Album s={s} />
       {isLeader && <>
         <Invites id={s.id} />
         <div className="row">
           <Link className="button" to={`/sessions/${s.id}/edit`}>Edit session</Link>
-          <Confirm label="Delete session" question={s.endsAt > Date.now() ? 'Delete this session? Everyone invited gets a cancellation.' : 'Delete this session and its photos? This can’t be undone.'} yes="Delete session"
+          <Confirm label="Delete session" question={s.endsAt > Date.now() ? 'Delete this session? Everyone invited gets a cancellation.' : 'Delete this session? This can’t be undone. Its photos stay in your Google Drive.'} yes="Delete session"
             onYes={async () => { await backend.deleteSession(s.id); nav('/'); }} />
         </div>
       </>}
@@ -94,7 +155,7 @@ function Invites({ id }: { id: string }) {
   return (
     <div className="note">
       {sync.calendar === 'sent' && <p>Google Calendar invites sent to {sync.invited} member{sync.invited === 1 ? '' : 's'}. Edits here update them.</p>}
-      {sync.calendar === 'not_connected' && <p>No invites sent yet. <Link to="/admin">Connect Google Calendar</Link> and they go out by themselves.</p>}
+      {sync.calendar === 'not_connected' && <p>No invites sent yet. <Link to="/admin">Connect Google</Link> and they go out by themselves.</p>}
       {sync.calendar === 'failed' && <><p>Invites couldn’t be sent. Google said: {sync.error}</p><button className="outline" disabled={busy} onClick={() => run(() => backend.resendInvites(id))}>Try again</button></>}
       <Problem>{error}</Problem>
     </div>
@@ -122,20 +183,9 @@ function Editor({ session }: { session?: Session }) {
     date: from?.date ?? '', start: from?.time ?? '15:00', end: session ? toLocal(session.endsAt).time : '17:00',
     venue: session?.venue ?? '', address: session?.address ?? '', lat: session?.lat ?? null, lng: session?.lng ?? null, details: session?.details ?? '',
   });
-  const [photos, setPhotos] = useState<(string | null)[]>([null, null, null]);
-  const saved = useRef<(string | null)[]>([null, null, null]);
-  const [photosReady, setPhotosReady] = useState(!session);
-  const savedId = useRef(session?.id ?? null);
-  const { busy, error, run, setError } = useAction();
+  const { busy, error, run } = useAction();
   const set = (patch: Partial<typeof f>) => setF((v) => ({ ...v, ...patch }));
   const text = (key: 'book' | 'author' | 'selectedBy' | 'venue' | 'address' | 'details') => ({ value: f[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
-
-  useEffect(() => {
-    if (!session) return;
-    backend.getPhotos(session.id).then((p) => { saved.current = p; setPhotos(p); setPhotosReady(true); }, () => setError('The photos couldn’t be loaded. Reload the page before changing them.'));
-    // Only when the form opens: live updates must not overwrite what is being typed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const save = () => run(async () => {
     const startsAt = new Date(`${f.date}T${f.start}`).getTime();
@@ -146,15 +196,13 @@ function Editor({ session }: { session?: Session }) {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       venue: f.venue.trim(), address: f.address.trim(), lat: f.lat, lng: f.lng, details: f.details.trim(),
     };
-    savedId.current = await backend.saveSession(savedId.current, edit); // a retry after a failed photo updates the same session
-    if (photosReady) for (const slot of [0, 1, 2]) if (photos[slot] !== saved.current[slot]) { await backend.setPhoto(savedId.current, slot, photos[slot]); saved.current[slot] = photos[slot]; }
-    nav(`/sessions/${savedId.current}`);
+    nav(`/sessions/${await backend.saveSession(session?.id ?? null, edit)}`);
   });
 
   return (
     <form className="page narrow" onSubmit={submit(save)}>
       <h1>{session ? 'Edit session' : 'Add a session'}</h1>
-      <p className="muted">Upcoming sessions are sent to every member’s calendar. Past ones go straight on the map without emailing anyone.</p>
+      <p className="muted">Upcoming sessions are sent to every member’s calendar. Past ones go straight on the map without emailing anyone. Add photos from the session’s page once it has started.</p>
       <Field label="Book"><input required maxLength={200} {...text('book')} /></Field>
       <Field label="Author"><input maxLength={200} {...text('author')} /></Field>
       <Field label="Selected by"><input maxLength={100} list="members" {...text('selectedBy')} /></Field>
@@ -168,18 +216,6 @@ function Editor({ session }: { session?: Session }) {
       <Field label="Venue"><input required maxLength={200} {...text('venue')} /></Field>
       <Field label="Address"><input maxLength={400} {...text('address')} /></Field>
       <Field label="Details" hint="What to read, what to bring, anything else"><textarea rows={4} maxLength={3000} {...text('details')} /></Field>
-      <fieldset disabled={!photosReady}>
-        <legend>Photos, up to 3</legend>
-        <div className="slots">{photos.map((p, i) => (
-          <div key={i} className="slot">
-            {p ? <><img src={p} alt={`Photo ${i + 1}`} /><button type="button" className="quiet" onClick={() => setPhotos((v) => v.map((x, k) => (k === i ? null : x)))}>Remove</button></>
-              : <label className="pick">Add photo<input type="file" accept="image/*" onChange={async (e) => {
-                const file = e.target.files?.[0]; if (!file) return; setError(null);
-                try { const jpeg = await toJpeg(file, 1400, 690000); setPhotos((v) => v.map((x, k) => (k === i ? jpeg : x))); }
-                catch { setError('That photo couldn’t be read. Try a JPEG or PNG.'); }
-              }} /></label>}
-          </div>))}</div>
-      </fieldset>
       <Problem>{error}</Problem>
       <div className="row"><button disabled={busy}>{busy ? 'Saving…' : 'Save session'}</button><button type="button" className="quiet" onClick={() => nav(-1)}>Cancel</button></div>
     </form>

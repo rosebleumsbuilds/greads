@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { addPin, loadMaps } from '../maps';
 import type { Session } from '../backend/types';
 import { Cover, Empty, Loading, Problem, dateOf, monthOf, timeOf, useClub } from '../ui';
-import { Photos } from './Sessions';
+import { PhotoStrip } from './Sessions';
 
 type Point = { lat: number; lng: number };
 interface Spot extends Point { key: string; venue: string; sessions: Session[] }
@@ -54,8 +54,8 @@ export function MapPage() {
             <article key={s.id} className="visit">
               <div className="book-head"><Cover title={s.book} size="s" /><div><p className="when">{monthOf(s)}</p><h2>{s.book}</h2>{s.author && <p>by {s.author}</p>}</div></div>
               <p>{dateOf(s)}<br />{timeOf(s)}{s.address && <><br />{s.venue}, {s.address}</>}</p>
-              <Photos id={s.id} book={s.book} />
-              <Link to={`/sessions/${s.id}`}>See the whole session</Link>
+              <PhotoStrip id={s.id} book={s.book} />
+              <Link to={`/sessions/${s.id}`}>See the session and all its photos</Link>
             </article>))}
         </> : <>
           <h1>Where we’ve met</h1>

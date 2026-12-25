@@ -88,11 +88,15 @@ dialog::backdrop { background: #2c1338b3; }
 .facts dt { font-weight: 600; } .facts dd { margin: 0; overflow-wrap: anywhere; }
 .photos { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 14px 0; }
 .photos img { width: min(82%, 420px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; flex: none; scroll-snap-align: start; }
-.slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.slot img, .pick { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
-.pick { display: grid; place-items: center; text-align: center; border: 2px dashed var(--soft); cursor: pointer; font-weight: 600; position: relative; }
-.pick input { position: absolute; inset: 0; opacity: 0; height: 100%; cursor: pointer; }
-.pick:focus-within { outline: 3px solid var(--act); }
+.photos .photo-wait { width: min(82%, 420px); flex: none; }
+.photo-wait { aspect-ratio: 4 / 3; border-radius: 8px; background: var(--panel); display: grid; place-items: center; text-align: center; padding: 8px; }
+.photo-wait[hidden] { display: none; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin: 14px 0; }
+.album img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.album li > div:last-child { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.album li:has(> .photo-wait[hidden]) { display: none; }
+.title-row h2 { margin: 0; } section > .title-row { margin-top: 32px; }
+label.button:focus-within { outline: 3px solid var(--act); outline-offset: 2px; } label.busy { opacity: .6; }
 
 .map-page { display: grid; grid-template-columns: 1fr minmax(320px, 400px); height: calc(100dvh - 64px); }
 .map { position: relative; background: light-dark(#e9dff0, #35203f); overflow: hidden; }
@@ -100,7 +104,7 @@ dialog::backdrop { background: #2c1338b3; }
 .map-box { position: absolute; inset: 0; }
 .map-side { overflow-y: auto; padding: 24px 20px 48px; }
 .map-side h1 { font-size: 30px; margin-bottom: 12px; }
-.map-side .photos img { width: 86%; }
+.map-side .photos > * { width: 86%; }
 .visit + .visit { border-top: 2px solid var(--line); margin-top: 24px; padding-top: 24px; }
 .places button { width: 100%; background: none; color: var(--ink); display: block; text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); border-radius: 0; }
 .places strong, .places span { display: block; } .places span { font-weight: 400; color: var(--soft); margin-top: 3px; line-height: 1.35; }

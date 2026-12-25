@@ -7,6 +7,7 @@ import { onCall, onRequest, HttpsError } from 'firebase-functions/https';
 import { onDocumentWritten, onDocumentCreated, onDocumentDeleted } from 'firebase-functions/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import * as calendar from './calendar.js';
+import * as drive from './drive.js';
 import { REGION } from './region.js';
 
 initializeApp();
@@ -202,7 +203,7 @@ export const calendarConnectUrl = onCall(async ({ auth }) => {
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID.value(), redirect_uri: redirectUri(), response_type: 'code',
-    scope: calendar.CALENDAR_SCOPE, access_type: 'offline', prompt: 'consent', state,
+    scope: `${calendar.CALENDAR_SCOPE} ${drive.DRIVE_SCOPE}`, access_type: 'offline', prompt: 'consent', state,
   });
   return { url: url.href };
 });
@@ -224,10 +225,12 @@ export const calendarCallback = onRequest({ secrets: [GOOGLE_CLIENT_SECRET] }, a
       grant_type: 'authorization_code', code: String(req.query.code), redirect_uri: redirectUri(),
       client_id: clientId, client_secret: clientSecret,
     });
-    if (!token.scope?.split(' ').includes(calendar.CALENDAR_SCOPE)) return done('declined');
-    await calendar.connect({ refreshToken: token.refresh_token, accessToken: token.access_token });
+    const allowed = token.scope?.split(' ') ?? []; // Google lets people untick each one
+    if (!allowed.includes(calendar.CALENDAR_SCOPE)) return done('declined');
+    const photos = allowed.includes(drive.DRIVE_SCOPE);
+    await calendar.connect({ refreshToken: token.refresh_token, accessToken: token.access_token, photos });
     await syncUpcoming();
-    return done('connected');
+    return done(photos ? 'connected' : 'nophotos');
   } catch (e) {
     logger.error('Calendar connection failed', e);
     return done('failed');
@@ -280,6 +283,69 @@ export const onMembershipChanged = onDocumentWritten({ document: 'users/{uid}', 
   if (was !== is) await syncUpcoming();
 });
 
+// -------------------------------------------------------------------- photos
+
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+const MAX_PHOTOS_EACH = 20; // per member, per session
+const photoOptions = { secrets: [GOOGLE_CLIENT_SECRET], memory: '512MiB', concurrency: 20 };
+
+async function requireMember(auth) {
+  const account = auth?.token.email_verified && (await user(auth.uid).get()).data();
+  if (!account || account.status !== 'approved') fail('permission-denied', 'Only members can do that.');
+  return account;
+}
+function checkId(value) {
+  if (typeof value !== 'string' || !/^[\w-]{1,128}$/.test(value)) fail('invalid-argument', 'Unknown session or photo.');
+  return value;
+}
+const driveFailed = (e) => {
+  if (e instanceof calendar.NotConnected || e.code === 'invalid_grant') fail('failed-precondition', 'Photos are off until the leader connects Google Drive.');
+  logger.error('Google Drive failed', e);
+  fail('unavailable', 'Google Drive didn’t respond. Try again in a moment.');
+};
+
+/** Members can add photos. Nothing here, or in the rules, lets them change or delete one. */
+export const addPhoto = onCall(photoOptions, async ({ data, auth }) => {
+  const { displayName } = await requireMember(auth);
+  const id = checkId(data?.sessionId);
+  const jpeg = Buffer.from(String(data?.jpeg ?? '').replace(/^data:image\/jpeg;base64,/, ''), 'base64');
+  if (jpeg.length > MAX_PHOTO_BYTES) fail('invalid-argument', 'That photo is too large.');
+  if (jpeg.length < 4 || jpeg.readUIntBE(0, 3) !== 0xffd8ff) fail('invalid-argument', 'That isn’t a photo.');
+  const session = (await db.doc(`sessions/${id}`).get()).data();
+  if (!session) fail('not-found', 'That session was deleted.');
+  if (session.startsAt.toMillis() > Date.now()) fail('failed-precondition', 'You can add photos once the session starts.');
+  if (!(await calendar.settingsRef().get()).data()?.photos) fail('failed-precondition', 'Photos are off until the leader connects Google Drive.');
+  const photos = db.collection(`sessions/${id}/photos`);
+  const mine = (await photos.where('authorId', '==', auth.uid).count().get()).data().count;
+  if (mine >= MAX_PHOTOS_EACH) fail('resource-exhausted', `You’ve added ${MAX_PHOTOS_EACH} photos to this session, which is the most allowed.`);
+
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: session.timeZone }).format(session.startsAt.toDate());
+  const fileId = await drive.addPhoto({
+    ...google(), jpeg, sessionRef: db.doc(`sessionSync/${id}`),
+    folderName: `${day} ${session.book}, ${session.venue}`, name: `${day} ${session.book}, by ${displayName}.jpg`,
+  }).catch(driveFailed);
+  await photos.doc(fileId).set({ authorId: auth.uid, createdAt: FieldValue.serverTimestamp() });
+  return { id: fileId };
+});
+
+/** Drive files are private, so the server passes them on to members only. */
+export const getPhoto = onCall(photoOptions, async ({ data, auth }) => {
+  await requireMember(auth);
+  const photo = db.doc(`sessions/${checkId(data?.sessionId)}/photos/${checkId(data?.photoId)}`);
+  if (!(await photo.get()).exists) return { jpeg: null };
+  const jpeg = await drive.readPhoto({ ...google(), id: photo.id }).catch(driveFailed);
+  return { jpeg: jpeg && `data:image/jpeg;base64,${jpeg.toString('base64')}` };
+});
+
+export const deletePhoto = onCall(photoOptions, async ({ data, auth }) => {
+  await requireLeader(auth);
+  const photo = db.doc(`sessions/${checkId(data?.sessionId)}/photos/${checkId(data?.photoId)}`);
+  if (!(await photo.get()).exists) return { ok: true };
+  await drive.binPhoto({ ...google(), id: photo.id }).catch(driveFailed);
+  await photo.delete();
+  return { ok: true };
+});
+
 // ----------------------------------------------------- sessions and threads
 
 const bookKey = (s) => `${s.book}|${s.author}`.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}|]+/gu, '');
@@ -328,6 +394,7 @@ export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', s
     catch (e) { logger.error(`Cancelling invites for session ${id} failed`, e); }
   }
   await syncRef.delete();
+  // The app forgets the photos, but the files stay in the leader's Drive.
   const photos = await db.collection(`sessions/${id}/photos`).listDocuments();
   await Promise.all(photos.map((p) => p.delete()));
   // The book thread stays if anyone has written in it or another session uses it.

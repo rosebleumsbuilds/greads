@@ -4,10 +4,11 @@ import type { Account, CalendarSettings } from '../backend/types';
 import { Avatar, Confirm, Loading, Problem, useAction, useClub, useLive } from '../ui';
 
 const RESULT: Record<string, string> = {
-  connected: 'Google Calendar is connected. Upcoming sessions have been sent out.',
-  declined: 'Google Calendar wasn’t connected because access wasn’t allowed. Try again and tick the calendar box.',
+  connected: 'Google is connected. Upcoming sessions have been sent out, and members can add photos.',
+  nophotos: 'Google Calendar is connected, but not Drive, so photos are off. Connect again and tick both boxes.',
+  declined: 'Google wasn’t connected because access wasn’t allowed. Try again and tick both boxes.',
   expired: 'That took too long, so nothing was connected. Try again.',
-  failed: 'Google Calendar couldn’t be connected. Try again.',
+  failed: 'Google couldn’t be connected. Try again.',
 };
 
 export function Admin({ accounts, error }: { accounts?: Account[]; error?: string }) {
@@ -26,7 +27,7 @@ export function Admin({ accounts, error }: { accounts?: Account[]; error?: strin
       {pending.length ? <ul className="accounts">{pending.map((a) => <li key={a.uid}><Person a={a} /><div className="row"><Do uid={a.uid} action="approve">Approve</Do><Do uid={a.uid} action="reject" quiet>Decline</Do></div></li>)}</ul>
         : <p className="muted">Nobody is waiting.</p>}
       {unverified.length > 0 && <p className="muted">{unverified.length} {unverified.length > 1 ? 'people haven’t' : 'person hasn’t'} verified their email yet.</p>}
-      <h2>Google Calendar</h2>
+      <h2>Google Calendar and photos</h2>
       <Calendar />
       <h2>Members</h2>
       <ul className="accounts">{approved.map((a) => (
@@ -55,9 +56,11 @@ function Calendar() {
   return (
     <div className="note">
       {value.connected ? <><p>Connected. When you add or change an upcoming session, every member’s calendar is updated.</p>
-        <Confirm label="Disconnect" question="Disconnect Google Calendar? Invites already sent stay, but changes won’t reach anyone." yes="Disconnect" onYes={() => backend.disconnectCalendar()} /></>
-        : <><p>{value.error ?? 'Connect your Google account once, and members get calendar invites for every session. The app makes its own GReads calendar and can’t see your personal ones.'}</p>
-          <button disabled={busy} onClick={() => run(() => backend.connectCalendar())}>Connect Google Calendar</button></>}
+        {value.photos ? <p>Members’ photos are saved in your Google Drive, in a folder called GReads Book Club photos. Keep that folder private: anyone you make an editor could delete from it.</p>
+          : <><p>Google Drive isn’t connected, so members can’t add photos.</p><button disabled={busy} onClick={() => run(() => backend.connectCalendar())}>Connect Google Drive</button></>}
+        <Confirm label="Disconnect" question="Disconnect Google? Invites already sent stay, but changes won’t reach anyone, and photos won’t show." yes="Disconnect" onYes={() => backend.disconnectCalendar()} /></>
+        : <><p>{value.error ?? 'Connect your Google account once. Members then get calendar invites for every session, and their photos are saved in your Google Drive. The app only sees the calendar and files it makes.'}</p>
+          <button disabled={busy} onClick={() => run(() => backend.connectCalendar())}>Connect Google</button></>}
       <Problem>{error}</Problem>
     </div>
   );

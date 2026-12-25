@@ -22,7 +22,9 @@ if the data should live elsewhere. The location can't be changed afterwards.
 
 ## Good to know
 
-- Photos are shrunk in the browser and stored in the database, so the same access rules protect them
-  and there are no public photo links. Location data in photos is dropped.
+- Session photos live in a "GReads Book Club photos" folder in the leader's Google Drive, one subfolder
+  per session. Members add them through the app and have no access to the folder itself, because Drive's
+  Editor role would also let them delete. The app can only see files it created.
+- Profile photos are stored in the database. Photos are shrunk in the browser, which drops location data.
 - The leader is whoever verifies the `ADMIN_EMAIL` address given to the setup script.
 - Calendar events live in a separate "GReads Book Club" calendar the app creates. It can't read any other calendar.

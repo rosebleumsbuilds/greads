@@ -1,5 +1,5 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
-import type { Account, Backend, CalendarSettings, Comment, Me, Profile, Session, SessionSync, Thread } from './types';
+import type { Account, Backend, CalendarSettings, Comment, Me, Photo, Profile, Session, SessionSync, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -34,8 +34,8 @@ const s = {
   threads: [] as Thread[],
   comments: {} as Record<string, Comment[]>,
   avatars: {} as Record<string, string>,
-  photos: {} as Record<string, (string | null)[]>,
-  calendar: { connected: true, error: null } as CalendarSettings,
+  photos: {} as Record<string, (Photo & { jpeg: string })[]>,
+  calendar: { connected: true, photos: true, error: null } as CalendarSettings,
   sync: { s1: { calendar: 'sent', invited: 5 } } as Record<string, SessionSync>,
 };
 for (const x of s.sessions) {
@@ -69,7 +69,7 @@ function scene(wall: string, table: string, book: string) {
 }
 const looks = [['#f2a7a0', '#8a4b2d', '#d6215b'], ['#8fc7c0', '#a86b3c', '#ffcf33'], ['#c9b4e2', '#70402a', '#2f8f83']];
 s.sessions.filter((x) => x.startsAt < Date.now()).forEach((x, i) => {
-  s.photos[x.id] = looks.map((_, k) => (k === 2 && i % 2 ? null : scene(...(looks[(i + k) % 3] as [string, string, string]))));
+  s.photos[x.id] = looks.slice(i % 2).map((_, k) => ({ id: id(), authorId: ['mika', 'theo', 'paperback_pia'][k], createdAt: x.endsAt + k, jpeg: scene(...(looks[(i + k) % 3] as [string, string, string])) }));
 });
 
 const listeners = new Set<() => void>();
@@ -114,8 +114,10 @@ const backend: Backend = {
     changed(); return saved.id;
   },
   async deleteSession(sid) { s.sessions = s.sessions.filter((x) => x.id !== sid); changed(); },
-  async getPhotos(sid) { return s.photos[sid] ?? [null, null, null]; },
-  async setPhoto(sid, slot, j) { const p = [...(s.photos[sid] ?? [null, null, null])]; p[slot] = j; s.photos[sid] = p; },
+  watchPhotos: (sid, cb) => watch(() => [...(s.photos[sid] ?? [])], cb),
+  async getPhoto(sid, pid) { return s.photos[sid]?.find((p) => p.id === pid)?.jpeg ?? null; },
+  async addPhoto(sid, jpeg) { (s.photos[sid] ??= []).push({ id: id(), authorId: s.me, createdAt: Date.now(), jpeg }); changed(); },
+  async deletePhoto(sid, pid) { s.photos[sid] = s.photos[sid].filter((p) => p.id !== pid); changed(); },
   watchThreads: (n, cb) => watch(() => [...s.threads].sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, n), cb),
   watchThread: (tid, cb) => watch(() => { const t = s.threads.find((x) => x.id === tid); return t ? { ...t } : null; }, cb),
   watchComments: (tid, n, cb) => watch(() => (s.comments[tid] ?? []).slice(-n), cb),
@@ -139,8 +141,8 @@ const backend: Backend = {
     changed();
   },
   watchCalendar: (cb) => watch(() => ({ ...s.calendar }), cb),
-  async connectCalendar() { s.calendar = { connected: true, error: null }; changed(); },
-  async disconnectCalendar() { s.calendar = { connected: false, error: null }; changed(); },
+  async connectCalendar() { s.calendar = { connected: true, photos: true, error: null }; changed(); },
+  async disconnectCalendar() { s.calendar = { connected: false, photos: false, error: null }; changed(); },
   watchSync: (cb) => watch(() => ({ ...s.sync }), cb),
   async resendInvites() {},
 };

@@ -8,7 +8,7 @@ const emulated = process.env.FUNCTIONS_EMULATOR === 'true' && process.env.FAKE_G
 const TOKEN_URL = emulated ? `${process.env.FAKE_GOOGLE_URL}/token` : 'https://oauth2.googleapis.com/token';
 const API = emulated ? `${process.env.FAKE_GOOGLE_URL}/calendar/v3` : 'https://www.googleapis.com/calendar/v3';
 
-const credentialsRef = () => getFirestore().doc('private/calendar');
+export const credentialsRef = () => getFirestore().doc('private/calendar');
 export const settingsRef = () => getFirestore().doc('settings/calendar');
 
 export class NotConnected extends Error {}
@@ -40,8 +40,8 @@ async function call(token, method, path, body) {
   return json;
 }
 
-/** Saves the leader's Google authorisation, creating the club calendar the first time. */
-export async function connect({ refreshToken, accessToken }) {
+/** Saves the leader's Google authorisation, creating the club calendar the first time. `photos` is whether Drive was allowed too. */
+export async function connect({ refreshToken, accessToken, photos }) {
   const saved = (await credentialsRef().get()).data();
   let calendarId = saved?.calendarId;
   if (calendarId) {
@@ -56,31 +56,37 @@ export async function connect({ refreshToken, accessToken }) {
     });
     calendarId = created.id;
   }
-  await credentialsRef().set({ refreshToken, calendarId });
-  await settingsRef().set({ connected: true, error: null, connectedAt: FieldValue.serverTimestamp() });
+  await credentialsRef().set({ refreshToken, calendarId }, { merge: true });
+  await settingsRef().set({ connected: true, photos, error: null, connectedAt: FieldValue.serverTimestamp() });
 }
 
 export async function disconnect() {
   const saved = (await credentialsRef().get()).data();
-  // Keep the calendar id so that reconnecting reuses the same calendar.
-  if (saved) await credentialsRef().set({ calendarId: saved.calendarId });
-  await settingsRef().set({ connected: false, error: null });
+  // Keep the calendar and folder ids so that reconnecting reuses them.
+  if (saved) await credentialsRef().update({ refreshToken: FieldValue.delete() });
+  await settingsRef().set({ connected: false, photos: false, error: null });
 }
 
-async function open(clientId, clientSecret) {
+/** A short-lived Google token for the leader's account, plus what is saved about it. */
+export async function authorize(clientId, clientSecret) {
   const saved = (await credentialsRef().get()).data();
   if (!saved?.refreshToken) throw new NotConnected();
   try {
     const { access_token } = await tokenRequest({
       grant_type: 'refresh_token', refresh_token: saved.refreshToken, client_id: clientId, client_secret: clientSecret,
     });
-    return { token: access_token, events: `/calendars/${encodeURIComponent(saved.calendarId)}/events` };
+    return { token: access_token, saved };
   } catch (e) {
     if (e.code === 'invalid_grant') {
-      await settingsRef().set({ connected: false, error: 'Google Calendar was disconnected. Connect it again to keep sending invites.' });
+      await settingsRef().set({ connected: false, photos: false, error: 'Google was disconnected. Connect it again to keep sending invites and showing photos.' });
     }
     throw e;
   }
+}
+
+async function open(clientId, clientSecret) {
+  const { token, saved } = await authorize(clientId, clientSecret);
+  return { token, events: `/calendars/${encodeURIComponent(saved.calendarId)}/events` };
 }
 
 /** Calendar ids allow only 0-9 and a-v, so the session id is hex-encoded. Reusing it means a retry never makes a second event. */

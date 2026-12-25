@@ -12,7 +12,7 @@ import backend from '#backend';
 import type { Account, Me, Profile, Session } from './backend/types';
 import { Avatar, ClubContext, Problem, forgetAvatar, useLive } from './ui';
 import { FinishLink, SignIn, Waiting } from './pages/SignIn';
-import { SessionForm, SessionPage, Sessions } from './pages/Sessions';
+import { SessionForm, forgetPhotos, SessionPage, Sessions } from './pages/Sessions';
 import { MapPage } from './pages/MapPage';
 import { Talk, ThreadPage } from './pages/Talk';
 import { EditProfile, MemberPage, Members } from './pages/Members';
@@ -45,7 +45,7 @@ function ClubApp({ me }: { me: Me }) {
   const waiting = accounts.value?.filter((a) => a.status === 'pending').length ?? 0;
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]); // newer browsers return a promise here, which React would take for a cleanup
-  useEffect(() => () => forgetAvatar(), []);
+  useEffect(() => () => { forgetAvatar(); forgetPhotos(); }, []);
   const error = profiles.error ?? sessions.error ?? null;
 
   return (

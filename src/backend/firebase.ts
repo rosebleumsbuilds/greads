@@ -4,7 +4,7 @@ import {
   sendPasswordResetEmail, sendSignInLinkToEmail, signInWithEmailAndPassword, signInWithEmailLink, signInWithPopup, signOut,
 } from 'firebase/auth';
 import {
-  Timestamp, addDoc, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore,
+  Timestamp, addDoc, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getFirestore,
   limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
@@ -106,14 +106,11 @@ const backend: Backend = {
     return ref.id;
   },
   deleteSession: (id) => deleteDoc(doc(db, 'sessions', id)),
-  async getPhotos(id) {
-    const { docs } = await getDocs(collection(db, `sessions/${id}/photos`));
-    return ['0', '1', '2'].map((slot) => docs.find((d) => d.id === slot)?.data().data ?? null);
-  },
-  async setPhoto(id, slot, data) {
-    const ref = doc(db, `sessions/${id}/photos/${slot}`);
-    await (data ? setDoc(ref, { data }) : deleteDoc(ref));
-  },
+  watchPhotos: (id, cb, onError) => onSnapshot(query(collection(db, `sessions/${id}/photos`), orderBy('createdAt')),
+    (s) => cb(s.docs.map((d) => ({ id: d.id, authorId: d.data().authorId, createdAt: ms(d.data().createdAt) }))), onError),
+  async getPhoto(sessionId, photoId) { return (await call<{ jpeg: string | null }>('getPhoto', { sessionId, photoId })).jpeg; },
+  async addPhoto(sessionId, jpeg) { await call('addPhoto', { sessionId, jpeg }); },
+  async deletePhoto(sessionId, photoId) { await call('deletePhoto', { sessionId, photoId }); },
 
   watchThreads: (count, cb, onError) => onSnapshot(query(collection(db, 'threads'), orderBy('lastActivityAt', 'desc'), limit(count)),
     (s) => cb(s.docs.map((d) => asThread(d.id, d.data()))), onError),
@@ -138,7 +135,7 @@ const backend: Backend = {
     (s) => cb(s.docs.map((d) => ({ ...d.data(), uid: d.id }) as Account)), onError),
   async review(id, action) { await call('reviewMember', { uid: id, action }); },
   watchCalendar: (cb, onError) => onSnapshot(doc(db, 'settings', 'calendar'),
-    (d) => cb({ connected: d.data()?.connected ?? false, error: d.data()?.error ?? null }), onError),
+    (d) => cb({ connected: d.data()?.connected ?? false, photos: d.data()?.photos ?? false, error: d.data()?.error ?? null }), onError),
   async connectCalendar() { location.assign((await call<{ url: string }>('calendarConnectUrl')).url); },
   async disconnectCalendar() { await call('calendarDisconnect'); },
   watchSync: (cb, onError) => onSnapshot(collection(db, 'sessionSync'),

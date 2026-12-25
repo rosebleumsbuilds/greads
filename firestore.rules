@@ -73,13 +73,8 @@ service cloud.firestore {
       allow create, update: if isLeader() && valid(request.resource.data);
       allow delete: if isLeader();
 
-      match /photos/{slot} {
-        allow read: if isMember();
-        allow create, update: if isLeader() && slot in ['0', '1', '2']
-          && request.resource.data.keys().hasOnly(['data'])
-          && jpeg(request.resource.data.data, 700000);
-        allow delete: if isLeader();
-      }
+      // Photos are added by the functions. Nobody can change or delete one from a browser.
+      match /photos/{photoId} { allow read: if isMember(); }
     }
 
     match /threads/{id} {
@@ -112,6 +107,6 @@ service cloud.firestore {
     }
 
     match /sessionSync/{id} { allow read: if isLeader(); }
-    match /settings/{id} { allow read: if isLeader(); }
+    match /settings/{id} { allow read: if isMember(); } // only whether Google is connected
   }
 }
