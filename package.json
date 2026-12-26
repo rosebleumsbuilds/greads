@@ -12,8 +12,10 @@
     "test": "scripts/test.sh"
   },
   "dependencies": {
-    "@fontsource/figtree": "^5.3.1",
-    "@fontsource/gabarito": "^5.3.1",
+    "@fontsource/chelsea-market": "^6.0.0",
+    "@fontsource/londrina-solid": "^6.0.0",
+    "@fontsource/patrick-hand": "^6.0.0",
+    "@fontsource/sacramento": "^6.0.0",
     "firebase": "^13.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -28,3 +28,5 @@ if the data should live elsewhere. The location can't be changed afterwards.
 - Profile photos are stored in the database. Photos are shrunk in the browser, which drops location data.
 - The leader is whoever verifies the `ADMIN_EMAIL` address given to the setup script.
 - Calendar events live in a separate "GReads Book Club" calendar the app creates. It can't read any other calendar.
+- The look is "Indiecraft": felt, yarn, cut paper and stitches. The scene, wordmark, textures and icons
+  are drawn in `art/scene.html`; `node art/render.mjs` (needs Chrome and playwright-core) redraws them.

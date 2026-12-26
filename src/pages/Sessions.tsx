@@ -19,7 +19,7 @@ export function Sessions() {
         {next ? (
           <div className="hero-in">
             <Link to={`/sessions/${next.id}`} aria-label={`Details for ${next.book}`}><Cover title={next.book} author={next.author} size="l" /></Link>
-            <div>
+            <div className="marquee">
               <p className="when">Next up, {shortDate(next)}</p>
               <h1>{next.book}</h1>
               {next.author && <p>by {next.author}</p>}
@@ -28,7 +28,7 @@ export function Sessions() {
             </div>
           </div>
         ) : (
-          <div className="hero-in"><div><h1>No session planned yet</h1><p>{isLeader ? 'Add the next book, date and cafe, and everyone gets an invite.' : 'The next book will show up here, and in your calendar.'}</p></div></div>
+          <div className="hero-in"><div className="marquee"><h1>No session planned yet</h1><p>{isLeader ? 'Add the next book, date and cafe, and everyone gets an invite.' : 'The next book will show up here, and in your calendar.'}</p></div></div>
         )}
       </section>
       <div className="page">

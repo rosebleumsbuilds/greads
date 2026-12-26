@@ -17,7 +17,7 @@ export default defineConfig({
       workbox: { navigateFallbackDenylist: [/^\/oauth\//, /^\/__\//] },
       manifest: {
         name: 'GReads Book Club', short_name: 'GReads', description: "The members' home for the GReads book club.",
-        theme_color: '#ffcf33', background_color: '#ffcf33', display: 'standalone', start_url: '/',
+        theme_color: '#322f7d', background_color: '#322f7d', display: 'standalone', start_url: '/',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

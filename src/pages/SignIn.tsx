@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import backend from '#backend';
+import wordmark from '../assets/wordmark.webp';
 import type { Me } from '../backend/types';
 import { Field, Problem, submit, useAction } from '../ui';
 
@@ -9,23 +10,13 @@ function Gate({ children }: { children: React.ReactNode }) {
   return (
     <div className="gate">
       <div className="gate-art">
-        <Shelf />
-        <h1>GReads</h1>
-        <p>One book a month, a good cafe, and people to talk about it with.</p>
+        <h1><img src={wordmark} alt="GReads" /></h1>
+        <p className="marquee"><span>One book a month</span><span>One good cafe</span></p>
       </div>
       <main className="gate-form">{children}</main>
     </div>
   );
 }
-
-const Shelf = () => (
-  <svg viewBox="0 0 400 150" aria-hidden="true" preserveAspectRatio="xMidYMax slice">
-    {[[10, 30, 104, '#d6215b'], [42, 24, 122, '#2c1338'], [68, 38, 92, '#1f7a70'], [108, 20, 130, '#ef6a32'], [130, 32, 110, '#fff'], [250, 26, 118, '#3b56c4'], [278, 34, 98, '#d6215b'], [314, 22, 126, '#2c1338'], [338, 40, 106, '#ef6a32']].map(
-      ([x, w, h, fill]) => <g key={x}><rect x={x} y={142 - +h} width={w} height={h} fill={fill as string} /><rect x={x} y={160 - +h} width={w} height="5" fill="#ffcf33" opacity=".8" /></g>)}
-    <g transform="rotate(16 190 142)"><rect x="176" y="30" width="28" height="112" fill="#7a2e8e" /><rect x="176" y="48" width="28" height="5" fill="#ffcf33" /></g>
-    <rect x="0" y="142" width="400" height="8" fill="#2c1338" />
-  </svg>
-);
 
 export function SignIn() {
   const [mode, setMode] = useState<Mode>('signin');
