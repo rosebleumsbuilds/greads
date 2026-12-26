@@ -56,7 +56,7 @@ export function ago(ms: number) {
 // ------------------------------------------------------------------ pieces
 
 // Felt colours: background, cut-out.
-const COVERS = [['#b23524', '#ffe3b0'], ['#1f636a', '#ffd873'], ['#322f7d', '#f4c44a'], ['#7d3158', '#ffd0b5'], ['#8a4a1f', '#ffe3b0'], ['#4c5f33', '#ffe08a']];
+const COVERS = [['#a94c31', '#ffe9c4'], ['#83ced1', '#5f1f2b'], ['#235f86', '#ffe3b0'], ['#782c39', '#ffd0b5'], ['#875020', '#ffe9c4'], ['#5a5a24', '#ffe9a8']];
 const hash = (t: string) => [...t.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** A felt book: each title always gets the same colours and cut-outs. */
@@ -71,12 +71,16 @@ export function Cover({ title, author, size = 'm' }: { title: string; author?: s
         {art === 1 && <><path d="M0 60 30 14 60 60z" /><path d="M42 60 74 24 106 60z" opacity=".6" /><path d="m30 14 8 13-8-3-8 3z" fill="#fffaf0" /></>}
         {art === 2 && [0, 1, 2, 3, 4].map((i) => <path key={i} d={`M0 ${14 + i * 11}q12.500-10 25 0t25 0 25 0 25 0`} fill="none" stroke="currentColor" strokeWidth="4" strokeDasharray={i % 2 ? '5 3' : undefined} />)}
         {art === 3 && <><path d="M22 60V34l28-22 28 22v26z" /><path d="M42 60V44h16v16z" fill={bg} /><circle cx="50" cy="31" r="5" fill={bg} /></>}
-        {art === 4 && <><path d="M18 62V36a32 28 0 0 1 64 0v26z" /><g fill="#fffaf0"><circle cx="39" cy="34" r="8" /><circle cx="61" cy="34" r="8" /></g><g fill="#221a45"><circle cx="41" cy="36" r="4" /><circle cx="59" cy="36" r="4" /></g><path d="M40 50q10 7 20 0" fill="none" stroke={bg} strokeWidth="3" strokeLinecap="round" /></>}
+        {art === 4 && <><path d="M18 62V36a32 28 0 0 1 64 0v26z" /><g fill="#fffaf0"><circle cx="39" cy="34" r="8" /><circle cx="61" cy="34" r="8" /></g><g fill="#15333f"><circle cx="41" cy="36" r="4" /><circle cx="59" cy="36" r="4" /></g><path d="M40 50q10 7 20 0" fill="none" stroke={bg} strokeWidth="3" strokeLinecap="round" /></>}
       </svg>
       {size !== 's' && <><strong>{title}</strong>{author && <span>{author}</span>}</>}
     </div>
   );
 }
+
+/** The ten clay characters made by art/characters.py. Anyone without a photo gets one of them. */
+export const CAST = Object.values(import.meta.glob<string>('./assets/characters/*.webp', { eager: true, import: 'default', query: '?url' }));
+export const CAST_NAMES = ['Reader in a red hood', 'Kid with a flick of hair', 'Reader in a flower crown', 'Grandmother with tea', 'Reader with headphones', 'Reader in an aqua headscarf', 'Seed sprite', 'Bear in a bobble hat', 'Ghost with a star', 'Kid in a frog hat'];
 
 const avatars = new Map<string, Promise<string | null>>();
 const avatarListeners = new Set<() => void>();
@@ -96,11 +100,7 @@ export function Avatar({ profile, size = 40 }: { profile?: Profile; size?: numbe
     avatarListeners.add(load);
     return () => { live = false; avatarListeners.delete(load); };
   }, [uid]);
-  const name = profile?.displayName ?? '?';
-  const [bg, fg] = COVERS[hash(uid ?? '?') % COVERS.length];
-  const style = { width: size, height: size, fontSize: size * 0.42 };
-  return src ? <img className="avatar" src={src} alt="" style={style} />
-    : <span className="avatar felt" style={{ ...style, background: bg, color: fg }} aria-hidden="true">{name[0]?.toUpperCase()}</span>;
+  return <img className="avatar" src={src ?? CAST[hash(uid ?? '?') % CAST.length]} alt="" style={{ width: size, height: size }} />;
 }
 
 export function Author({ uid }: { uid: string | null }) {
@@ -143,7 +143,7 @@ export function Confirm({ label, question, yes, onYes, className = 'quiet' }: { 
 export const submit = (f: () => unknown) => (e: FormEvent) => { e.preventDefault(); void f(); };
 
 /** Shrinks a photo in the browser and drops its hidden details, such as where it was taken. */
-export async function toJpeg(file: File, maxSide: number, maxChars: number, square = false): Promise<string> {
+export async function toJpeg(file: File | HTMLImageElement, maxSide: number, maxChars: number, square = false): Promise<string> {
   const image = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error('unreadable'); });
   const side = Math.min(image.width, image.height);
   const [w, h] = square ? [side, side] : [image.width, image.height];

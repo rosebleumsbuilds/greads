@@ -16,7 +16,7 @@ body{margin:0;background:none}svg{display:block}
     <feComposite in="l" in2="f" operator="in" result="lit"/>
     <feBlend in="lit" in2="f" mode="multiply" result="m"/>
     <feGaussianBlur in="f" stdDeviation="5"/><feOffset dx="4" dy="8"/>
-    <feColorMatrix values="0 0 0 0 .06  0 0 0 0 .04  0 0 0 0 .16  0 0 0 .6 0" result="s"/>
+    <feColorMatrix values="0 0 0 0 .04  0 0 0 0 .14  0 0 0 0 .18  0 0 0 .6 0" result="s"/>
     <feMerge><feMergeNode in="s"/><feMergeNode in="m"/></feMerge>
   </filter>
   <filter id="paper" x="-10%" y="-10%" width="120%" height="125%" color-interpolation-filters="sRGB">
@@ -26,7 +26,7 @@ body{margin:0;background:none}svg{display:block}
     <feDiffuseLighting in="n" surfaceScale=".9" diffuseConstant="1.1" lighting-color="#fff" result="l"><feDistantLight azimuth="225" elevation="62"/></feDiffuseLighting>
     <feComposite in="l" in2="c" operator="in" result="lit"/><feBlend in="lit" in2="c" mode="multiply" result="m"/>
     <feGaussianBlur in="c" stdDeviation="3"/><feOffset dx="4" dy="6"/>
-    <feColorMatrix values="0 0 0 0 .06  0 0 0 0 .04  0 0 0 0 .16  0 0 0 .55 0" result="s"/>
+    <feColorMatrix values="0 0 0 0 .04  0 0 0 0 .14  0 0 0 0 .18  0 0 0 .55 0" result="s"/>
     <feMerge><feMergeNode in="s"/><feMergeNode in="m"/></feMerge>
   </filter>
   <filter id="glitter" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
@@ -51,10 +51,10 @@ body{margin:0;background:none}svg{display:block}
     <feDisplacementMap in="SourceGraphic" in2="w" scale="30" xChannelSelector="R" yChannelSelector="G" result="c"/>
     <feDiffuseLighting in="w" surfaceScale="7" diffuseConstant="1.2" lighting-color="#fff" result="l"><feDistantLight azimuth="225" elevation="55"/></feDiffuseLighting>
     <feComposite in="l" in2="c" operator="in" result="lit"/><feBlend in="lit" in2="c" mode="multiply" result="m"/>
-    <feGaussianBlur in="c" stdDeviation="6"/><feOffset dx="6" dy="8"/><feColorMatrix values="0 0 0 0 .06  0 0 0 0 .04  0 0 0 0 .16  0 0 0 .5 0" result="s"/>
+    <feGaussianBlur in="c" stdDeviation="6"/><feOffset dx="6" dy="8"/><feColorMatrix values="0 0 0 0 .04  0 0 0 0 .14  0 0 0 0 .18  0 0 0 .5 0" result="s"/>
     <feMerge><feMergeNode in="s"/><feMergeNode in="m"/></feMerge>
   </filter>
-  <filter id="cord" x="-10%" y="-30%" width="120%" height="170%"><feDropShadow dx="3" dy="5" stdDeviation="2.5" flood-color="#0c0826" flood-opacity=".6"/></filter>
+  <filter id="cord" x="-10%" y="-30%" width="120%" height="170%"><feDropShadow dx="3" dy="5" stdDeviation="2.5" flood-color="#0b2630" flood-opacity=".6"/></filter>
 </defs></svg>
 <svg id="sky" width="1800" height="1000"></svg>
 <svg id="ground" width="1800" height="560"></svg>
@@ -68,56 +68,56 @@ const put=(id,html)=>{const s=document.getElementById(id);s.innerHTML=html};
 const star=(x,y,r,a=0)=>{const p=i=>{const q=(i*36+a-90)*Math.PI/180,k=i%2?r*.42:r;return`${x+Math.cos(q)*k},${y+Math.sin(q)*k}`};
   return`<g filter="url(#cord)">${[...Array(10)].map((_,i)=>`<polygon points="${x},${y} ${p(i)} ${p(i+1)}" fill="${['#ffe489','#c98a1c','#f4c44a','#a86c12','#ffd768'][(i*3+(x|0))%5]}" stroke="#8a5a10" stroke-width=".6"/>`).join('')}</g>`};
 // Twisted yarn along any path.
-const yarn=(d,c,w=8,hi='#fff')=>`<path d="${d}" fill="none" stroke="#0c0826" stroke-opacity=".35" stroke-width="${w+2}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${hi}" stroke-opacity=".38" stroke-width="${w*.55}" stroke-dasharray="${w*.45} ${w*.7}"/>`;
+const yarn=(d,c,w=8,hi='#fff')=>`<path d="${d}" fill="none" stroke="#0b2630" stroke-opacity=".35" stroke-width="${w+2}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${hi}" stroke-opacity=".38" stroke-width="${w*.55}" stroke-dasharray="${w*.45} ${w*.7}"/>`;
 const stitch=(d,c='#fff4d6',w=4)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="13 10" stroke-linecap="round"/>`;
-const eye=(x,y,r,dx=0,dy=0)=>`<g filter="url(#cord)"><circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf6"/><circle cx="${x+dx}" cy="${y+dy}" r="${r*.52}" fill="#17122e"/><circle cx="${x-r*.32}" cy="${y-r*.36}" r="${r*.2}" fill="#fff"/></g>`;
+const eye=(x,y,r,dx=0,dy=0)=>`<g filter="url(#cord)"><circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf6"/><circle cx="${x+dx}" cy="${y+dy}" r="${r*.52}" fill="#0b2630"/><circle cx="${x-r*.32}" cy="${y-r*.36}" r="${r*.2}" fill="#fff"/></g>`;
 
 { // sky
-  const strands=['#2c6f8c','#8fbfa8','#d3b653','#35509a','#5d9a83','#1f4f78','#b9c98a','#2f8193','#e0c569','#3d5fae','#6fae9c','#245d80','#9db56c','#31498f'];
+  const strands=['#296c97','#b9e4e3','#4a9fb5','#fff1cf','#2f7fa3','#b0af5f','#dff2ee','#1f5876','#5bb3bd','#fff8e6','#296c97','#c6cf8a','#3f93ad','#e9f6f2'];
   const river=strands.map((c,i)=>{let d='';for(let t=0;t<=60;t++){const x=-60+t*32,y=470-170*Math.sin(t/60*Math.PI*2.5-.9)-t*1.5,o=(i-7)*(9+3.5*Math.sin(t/9))+3*Math.sin(t/3+i);d+=(t?'L':'M')+x+' '+(y+o)}return yarn(d,c,10)}).join('');
-  put('sky',`<g filter="url(#felt)"><rect x="-60" y="-60" width="1920" height="1120" fill="#322f7d"/></g>
+  put('sky',`<g filter="url(#felt)"><rect x="-60" y="-60" width="1920" height="1120" fill="#92e8ed"/></g>
   <g filter="url(#cord)">${river}</g>
-  <g filter="url(#glitter)"><circle cx="1330" cy="215" r="118" fill="#d8743c"/></g>
+  <g filter="url(#glitter)"><circle cx="1330" cy="215" r="118" fill="#bb5c40"/></g>
   ${[[90,120,44,8],[300,60,26,20],[470,190,52,-9],[700,80,34,14],[880,230,28,3],[1010,90,56,18],[1190,60,26,-14],[1560,90,46,10],[1720,240,58,-6],[1540,330,30,22],[200,330,30,-18],[620,360,24,5],[1130,370,36,12],[1680,480,28,-8],[60,560,34,12]].map(a=>star(...a)).join('')}`);
 }
 { // ground
   const hill=(d,c)=>`<g filter="url(#felt)"><path d="${d}" fill="${c}"/></g>`;
-  const tree=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})"><g filter="url(#paper)"><rect x="-9" y="0" width="18" height="80" fill="#8a5a35"/></g><g filter="url(#felt)"><path d="M0-150 60-52H28L78 26H-78L-28-52H-60Z" fill="${c}"/></g>${stitch('M0-120V10','#fff4d6',3)}</g>`;
+  const tree=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})"><g filter="url(#paper)"><rect x="-9" y="0" width="18" height="80" fill="#977c61"/></g><g filter="url(#felt)"><path d="M0-150 60-52H28L78 26H-78L-28-52H-60Z" fill="${c}"/></g>${stitch('M0-120V10','#fff4d6',3)}</g>`;
   const house=`<g transform="translate(560 150)">
-    <g filter="url(#paper)"><path d="M0 90H270V330H0Z" fill="#c79a63"/><path d="M-32 100 40-6 236-12 304 98Z" fill="#c23b2a"/></g>
+    <g filter="url(#paper)"><path d="M0 90H270V330H0Z" fill="#d3ad7d"/><path d="M-32 100 40-6 236-12 304 98Z" fill="#bb4a34"/></g>
     ${[0,1,2,3].map(i=>`<path d="M${-14+i*9} ${76-i*24}H${286-i*16}" stroke="#7e1f16" stroke-width="3" stroke-dasharray="16 7"/>`).join('')}
     <g filter="url(#paper)"><rect x="196" y="-58" width="34" height="62" fill="#a4683a"/></g>
-    <g filter="url(#paper)"><rect x="24" y="196" width="112" height="84" fill="#ffd76a"/><rect x="166" y="190" width="72" height="140" fill="#2f7f86"/></g>
+    <g filter="url(#paper)"><rect x="24" y="196" width="112" height="84" fill="#ffd76a"/><rect x="166" y="190" width="72" height="140" fill="#296c97"/></g>
     <path d="M80 198V278M26 238H134" stroke="#7a4d28" stroke-width="7"/><circle cx="224" cy="264" r="6" fill="#f6d06a"/>
-    <g filter="url(#felt)">${[0,1,2,3,4,5].map(i=>`<path d="M${12+i*23} 168h23v26q-11.500 16-23 0z" fill="${i%2?'#fff4dc':'#c23b2a'}"/>`).join('')}</g>
-    <g filter="url(#paper)"><path d="M58 108h150l-6 46H64z" fill="#fff6df"/></g><text x="133" y="146" font-family="Sign" font-size="42" fill="#2b2350" text-anchor="middle" letter-spacing="3">CAFE</text></g>`;
-  const bookHouse=`<g transform="translate(118 208)"><g filter="url(#paper)"><path d="M24 280V72L119 0 214 72V280Z" fill="#e2c08c"/><rect x="92" y="164" width="58" height="116" fill="#8c3a63"/><circle cx="66" cy="126" r="22" fill="#ffd76a"/><circle cx="172" cy="126" r="22" fill="#ffd76a"/></g>
-    <g filter="url(#felt)"><path d="M-24 88 119-22 262 88 248 104 119 6-10 104Z" fill="#2f7f86"/></g><g filter="url(#paper)"><path d="M-8 78 119-18 246 78 240 86 119-4-2 86Z" fill="#fff8e6"/></g></g>`;
+    <g filter="url(#felt)">${[0,1,2,3,4,5].map(i=>`<path d="M${12+i*23} 168h23v26q-11.500 16-23 0z" fill="${i%2?'#fff4dc':'#bb4a34'}"/>`).join('')}</g>
+    <g filter="url(#paper)"><path d="M58 108h150l-6 46H64z" fill="#fff6df"/></g><text x="133" y="146" font-family="Sign" font-size="42" fill="#15333f" text-anchor="middle" letter-spacing="3">CAFE</text></g>`;
+  const bookHouse=`<g transform="translate(118 208)"><g filter="url(#paper)"><path d="M24 280V72L119 0 214 72V280Z" fill="#e2c08c"/><rect x="92" y="164" width="58" height="116" fill="#782c39"/><circle cx="66" cy="126" r="22" fill="#ffd76a"/><circle cx="172" cy="126" r="22" fill="#ffd76a"/></g>
+    <g filter="url(#felt)"><path d="M-24 88 119-22 262 88 248 104 119 6-10 104Z" fill="#296c97"/></g><g filter="url(#paper)"><path d="M-8 78 119-18 246 78 240 86 119-4-2 86Z" fill="#fff8e6"/></g></g>`;
   const monster=`<g transform="translate(1090 60)">
-    <g filter="url(#fur)"><path d="M20 420C-14 250 14 74 150 66S318 250 286 420Z" fill="#2c97a0"/><path d="M72 96 44 18 118 72ZM232 96 262 18 186 72Z" fill="#2c97a0"/></g>
+    <g filter="url(#fur)"><path d="M20 420C-14 250 14 74 150 66S318 250 286 420Z" fill="#296c97"/><path d="M72 96 44 18 118 72ZM232 96 262 18 186 72Z" fill="#296c97"/></g>
     <g filter="url(#felt)"><path d="M46 22 62 74 92 62ZM260 22 244 74 214 62Z" fill="#f0a13c"/><ellipse cx="152" cy="238" rx="66" ry="22" fill="#321a33"/><path d="M104 226h24l-12 24zM176 226h24l-12 24z" fill="#fff6df"/></g>
     ${eye(110,154,36,7,12)}${eye(194,150,44,-7,14)}
-    <g filter="url(#felt)"><path d="M20 292q66-30 132 4v116q-66-32-132-4zM284 292q-66-30-132 4v116q66-32 132-4z" fill="#c23b2a"/></g>
+    <g filter="url(#felt)"><path d="M20 292q66-30 132 4v116q-66-32-132-4zM284 292q-66-30-132 4v116q66-32 132-4z" fill="#bb4a34"/></g>
     <g filter="url(#paper)"><path d="M32 290q62-22 120 8v98q-58-28-120-8zM272 290q-62-22-120 8v98q58-28 120-8z" fill="#fff8e6"/></g>
     ${[0,1,2,3].map(i=>`<path d="M48 ${312+i*18}q48-12 88 8M256 ${312+i*18}q-48-12-88 8" fill="none" stroke="#a99bb5" stroke-width="4" stroke-dasharray="14 5"/>`).join('')}
-    <g filter="url(#fur)"><ellipse cx="16" cy="352" rx="25" ry="33" fill="#2c97a0"/><ellipse cx="290" cy="352" rx="25" ry="33" fill="#2c97a0"/></g></g>`;
-  const fox=`<g transform="translate(1440 210)"><g filter="url(#felt)"><path d="M18 300V120Q18 40 100 40T182 120V300Z" fill="#dd7a2c"/><path d="M22 92 10-6 82 46ZM178 92 190-6 118 46Z" fill="#dd7a2c"/><path d="M30 66 26 24 60 48ZM170 66 174 24 140 48Z" fill="#5a2a1c"/><path d="M20 122Q60 116 100 176 140 116 180 122 176 208 100 212 24 208 20 122Z" fill="#fff4dc"/></g>
+    <g filter="url(#fur)"><ellipse cx="16" cy="352" rx="25" ry="33" fill="#296c97"/><ellipse cx="290" cy="352" rx="25" ry="33" fill="#296c97"/></g></g>`;
+  const fox=`<g transform="translate(1440 210)"><g filter="url(#felt)"><path d="M18 300V120Q18 40 100 40T182 120V300Z" fill="#c8772f"/><path d="M22 92 10-6 82 46ZM178 92 190-6 118 46Z" fill="#c8772f"/><path d="M30 66 26 24 60 48ZM170 66 174 24 140 48Z" fill="#5a2a1c"/><path d="M20 122Q60 116 100 176 140 116 180 122 176 208 100 212 24 208 20 122Z" fill="#fff4dc"/></g>
     ${eye(66,116,15,2,3)}${eye(134,116,15,-2,3)}<g filter="url(#felt)"><ellipse cx="100" cy="172" rx="15" ry="11" fill="#2b1a2e"/></g>${stitch('M100 184v14q-16 16-30 4M100 198q16 16 30 4','#2b1a2e',4)}
-    <g filter="url(#felt)"><path d="M58 236h70v44q-8 22-35 22t-35-22z" fill="#8c3a63"/><path d="M128 246q34-2 30 20t-34 20" fill="none" stroke="#8c3a63" stroke-width="11"/></g>${stitch('M66 250h54')}</g>`;
-  const ghost=`<g transform="translate(905 262)"><g filter="url(#felt)"><path d="M10 240V96Q10 8 82 8T154 96V240l-24-20-24 20-24-20-24 20-24-20Z" fill="#fbf3e2"/></g>${eye(60,92,13,2,2)}${eye(106,92,13,2,2)}<g filter="url(#felt)"><ellipse cx="83" cy="128" rx="11" ry="14" fill="#8c3a63"/><circle cx="38" cy="122" r="10" fill="#f0a08c"/><circle cx="128" cy="122" r="10" fill="#f0a08c"/></g></g>`;
-  put('ground',`${hill('M-40 330Q200 210 480 300T980 260 1440 290 1840 220V640H-40Z','#4c5f33')}${stitch('M-20 350Q200 236 480 324T980 284 1440 314 1830 246')}
-  ${hill('M-40 410Q260 320 620 390T1280 360 1840 400V640H-40Z','#7f8c3e')}
-  ${tree(60,250,1.05,'#2f6b57')}${tree(440,262,1.25,'#3f7a4c')}${tree(1710,250,1.35,'#2f6b57')}${tree(1390,236,.9,'#3f7a4c')}
+    <g filter="url(#felt)"><path d="M58 236h70v44q-8 22-35 22t-35-22z" fill="#782c39"/><path d="M128 246q34-2 30 20t-34 20" fill="none" stroke="#782c39" stroke-width="11"/></g>${stitch('M66 250h54')}</g>`;
+  const ghost=`<g transform="translate(905 262)"><g filter="url(#felt)"><path d="M10 240V96Q10 8 82 8T154 96V240l-24-20-24 20-24-20-24 20-24-20Z" fill="#fbf3e2"/></g>${eye(60,92,13,2,2)}${eye(106,92,13,2,2)}<g filter="url(#felt)"><ellipse cx="83" cy="128" rx="11" ry="14" fill="#782c39"/><circle cx="38" cy="122" r="10" fill="#f0a08c"/><circle cx="128" cy="122" r="10" fill="#f0a08c"/></g></g>`;
+  put('ground',`${hill('M-40 330Q200 210 480 300T980 260 1440 290 1840 220V640H-40Z','#7f8a3c')}${stitch('M-20 350Q200 236 480 324T980 284 1440 314 1830 246')}
+  ${hill('M-40 410Q260 320 620 390T1280 360 1840 400V640H-40Z','#b0af5f')}
+  ${tree(60,250,1.05,'#3d7a68')}${tree(440,262,1.25,'#5b8a4c')}${tree(1710,250,1.35,'#3d7a68')}${tree(1390,236,.9,'#5b8a4c')}
   ${bookHouse}${house}${ghost}${monster}${fox}
   <g filter="url(#wool)"><path d="M-80 508Q140 462 380 496T860 486 1330 496 1880 474V720H-80Z" fill="#fff3e2"/></g>`);
 }
-put('wordmark',`<g filter="url(#cord)"><text x="490" y="240" font-family="Yarn" font-size="290" text-anchor="middle" fill="#efb93a" stroke="#efb93a" stroke-width="9" stroke-linejoin="round">GReads</text>
-<text x="490" y="240" font-family="Yarn" font-size="290" text-anchor="middle" fill="none" stroke="#fff0b8" stroke-opacity=".75" stroke-width="4" stroke-dasharray="5 7">GReads</text></g>`);
+put('wordmark',`<g filter="url(#cord)"><text x="490" y="240" font-family="Yarn" font-size="290" text-anchor="middle" fill="#782c39" stroke="#782c39" stroke-width="9" stroke-linejoin="round">GReads</text>
+<text x="490" y="240" font-family="Yarn" font-size="290" text-anchor="middle" fill="none" stroke="#f3b9a6" stroke-opacity=".5" stroke-width="3" stroke-dasharray="5 7">GReads</text></g>`);
 // Tiles are neutral greys with transparency, so one texture works over every colour.
 const tile=(f,scale,seed,k)=>`<filter id="t${seed}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="4" seed="${seed}" stitchTiles="stitch" result="n"/>
 <feDiffuseLighting in="n" surfaceScale="${scale}" lighting-color="#fff" result="l"><feDistantLight azimuth="225" elevation="50"/></feDiffuseLighting>
-<feColorMatrix values="0 0 0 0 .08  0 0 0 0 .05  0 0 0 0 .14  ${-k} 0 0 0 ${k*.86}"/></filter><rect width="300" height="300" filter="url(#t${seed})"/>`;
+<feColorMatrix values="0 0 0 0 .05  0 0 0 0 .12  0 0 0 0 .16  ${-k} 0 0 0 ${k*.86}"/></filter><rect width="300" height="300" filter="url(#t${seed})"/>`;
 put('felt-tile',tile('.42 .3',1.9,21,.95));put('paper-tile',tile('.55',1,33,.4));
-put('icon',`<g filter="url(#felt)"><rect x="-40" y="-40" width="592" height="592" fill="#322f7d"/></g><g filter="url(#glitter)"><circle cx="256" cy="196" r="96" fill="#d8743c"/></g>${star(92,110,40,8)}${star(420,120,46,-10)}
-<g filter="url(#felt)"><path d="M256 270C206 230 140 220 76 226v170c64-6 130 4 180 40zM256 270c50-40 116-50 180-44v170c-64-6-130 4-180 40z" fill="#c23b2a"/></g><g filter="url(#paper)"><path d="M256 262c-46-34-104-42-160-38v150c56-4 114 4 160 38zM256 262c46-34 104-42 160-38v150c-56-4-114 4-160 38z" fill="#fff8e6"/></g>${stitch('M116 268q66-6 116 28M116 306q66-6 116 28M396 268q-66-6-116 28M396 306q-66-6-116 28','#a99bb5',6)}`);
+put('icon',`<g filter="url(#felt)"><rect x="-40" y="-40" width="592" height="592" fill="#92e8ed"/></g><g filter="url(#glitter)"><circle cx="256" cy="196" r="96" fill="#bb5c40"/></g>${star(92,110,40,8)}${star(420,120,46,-10)}
+<g filter="url(#felt)"><path d="M256 270C206 230 140 220 76 226v170c64-6 130 4 180 40zM256 270c50-40 116-50 180-44v170c-64-6-130 4-180 40z" fill="#bb4a34"/></g><g filter="url(#paper)"><path d="M256 262c-46-34-104-42-160-38v150c56-4 114 4 160 38zM256 262c46-34 104-42 160-38v150c-56-4-114 4-160 38z" fill="#fff8e6"/></g>${stitch('M116 268q66-6 116 28M116 306q66-6 116 28M396 268q-66-6-116 28M396 306q-66-6-116 28','#a99bb5',6)}`);
 </script>
