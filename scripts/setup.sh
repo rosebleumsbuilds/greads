@@ -32,7 +32,7 @@ say 'Turning on the Google services the app uses'
 gcloud services enable --project "$PROJECT" firebase.googleapis.com firestore.googleapis.com identitytoolkit.googleapis.com \
   cloudfunctions.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com artifactregistry.googleapis.com \
   cloudbuild.googleapis.com secretmanager.googleapis.com firebasehosting.googleapis.com calendar-json.googleapis.com drive.googleapis.com \
-  maps-backend.googleapis.com places.googleapis.com apikeys.googleapis.com
+  maps-backend.googleapis.com places.googleapis.com books.googleapis.com apikeys.googleapis.com
 
 say "Database ($REGION)"
 gcloud firestore databases describe --project "$PROJECT" --database='(default)' >/dev/null 2>&1 \
@@ -46,14 +46,16 @@ if [ -z "$APP_ID" ]; then $FB apps:create WEB GReads --project "$PROJECT" --non-
 CONFIG=$($FB apps:sdkconfig WEB "$APP_ID" --project "$PROJECT" --json)
 API_KEY=$(node -pe 'JSON.parse(process.argv[1]).result.sdkConfig.apiKey' "$CONFIG")
 
-# This key is visible to anyone using the app, so it only works on the app's own address and only for maps.
+# This key is visible to anyone using the app, so it only works on the app's own address and only for maps and book covers.
 maps_key() { gcloud services api-keys list --project "$PROJECT" --filter='displayName="GReads maps"' --format='value(name)' | head -1; }
+LIMITS=(--allowed-referrers="$URL/*,https://$PROJECT.firebaseapp.com/*"
+  --api-target=service=maps-backend.googleapis.com --api-target=service=places.googleapis.com --api-target=service=books.googleapis.com)
 KEY=$(maps_key)
 if [ -z "$KEY" ]; then
-  gcloud services api-keys create --project "$PROJECT" --display-name='GReads maps' \
-    --allowed-referrers="$URL/*,https://$PROJECT.firebaseapp.com/*" \
-    --api-target=service=maps-backend.googleapis.com --api-target=service=places.googleapis.com >/dev/null
+  gcloud services api-keys create --project "$PROJECT" --display-name='GReads maps' "${LIMITS[@]}" >/dev/null
   KEY=$(maps_key)
+else
+  gcloud services api-keys update "$KEY" "${LIMITS[@]}" >/dev/null
 fi
 MAPS_KEY=$(gcloud services api-keys get-key-string "$KEY" --format='value(keyString)')
 

@@ -1,5 +1,6 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
-import type { Account, Backend, CalendarSettings, Comment, Me, Photo, Profile, Session, SessionSync, Thread } from './types';
+import { PROMPTS } from '../challenge';
+import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, Photo, Profile, Session, SessionSync, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -33,6 +34,7 @@ const s = {
   })) as Session[],
   threads: [] as Thread[],
   comments: {} as Record<string, Comment[]>,
+  challenge: {} as Record<string, ChallengeBooks>,
   avatars: {} as Record<string, string>,
   photos: {} as Record<string, (Photo & { jpeg: string })[]>,
   calendar: { connected: true, photos: true, error: null } as CalendarSettings,
@@ -71,6 +73,12 @@ const looks = [['#f2a7a0', '#8a4b2d', '#d6215b'], ['#8fc7c0', '#a86b3c', '#ffcf3
 s.sessions.filter((x) => x.startsAt < Date.now()).forEach((x, i) => {
   s.photos[x.id] = looks.slice(i % 2).map((_, k) => ({ id: id(), authorId: ['mika', 'theo', 'paperback_pia'][k], createdAt: x.endsAt + k, jpeg: scene(...(looks[(i + k) % 3] as [string, string, string])) }));
 });
+
+// Books the preview can find. A preview can't reach the cover libraries, so it carries small copies of these.
+const suggested = (title: string) => PROMPTS.flatMap((p) => p.books).find((b) => b.title === title)!;
+const LIBRARY: Book[] = [...PROMPTS.flatMap((p) => p.books)];
+s.challenge = { rose: { creativity: suggested('Bird by Bird'), feelings: suggested('Crying in H Mart'), future: suggested('Station Eleven') }, mika: { humanity: suggested('The House in the Cerulean Sea') } };
+const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
@@ -131,6 +139,10 @@ const backend: Backend = {
     const item = cid ? s.comments[tid].find((c) => c.id === cid)! : s.threads.find((t) => t.id === tid)!;
     const next = { ...item.reactions }; if (emoji) next[s.me] = emoji; else delete next[s.me]; item.reactions = next; changed();
   },
+  watchChallenge: (_year, cb) => watch(() => ({ ...s.challenge[s.me] }), cb),
+  async setChallengeBook(_year, pid, book) { const mine = (s.challenge[s.me] ??= {}); if (book) mine[pid] = book; else delete mine[pid]; changed(); },
+  async findBooks(title) { return LIBRARY.filter((b) => b.cover && plain(b.title).startsWith(plain(title))).slice(0, 6); },
+  coverUrl: (c) => `./covers/${c.replace(':', '-')}.jpg`,
   watchAccounts: (cb) => watch(() => s.accounts.map((a) => ({ ...a })), cb),
   async review(uid, action) {
     const a = find(uid)!;

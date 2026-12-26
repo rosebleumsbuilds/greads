@@ -91,6 +91,23 @@ test('members edit only their own profile and photo, within limits', async () =>
   await denied(getDoc(doc(outsider.db, 'avatars', ana.uid)));
 });
 
+test('a member’s reading challenge is theirs alone, and only takes real slots and covers', async () => {
+  const slot = (v, uid, id = 'future', year = '2027') => doc(v.db, `challenges/${uid}/${year}/${id}`);
+  const book = { title: 'Station Eleven', author: 'Emily St. John Mandel', year: 2014, cover: 'ol:123' };
+  await setDoc(slot(ana, ana.uid), book);
+  await setDoc(slot(ana, ana.uid), { ...book, year: null, cover: null });
+  await setDoc(slot(ana, ana.uid), { ...book, cover: 'gb:a_B-9' });
+  assert.equal((await getDocs(collection(ana.db, `challenges/${ana.uid}/2027`))).size, 1);
+  await denied(setDoc(slot(ana, ana.uid, 'other'), book));
+  await denied(setDoc(slot(ana, ana.uid, 'future', '2099'), book));
+  await denied(setDoc(slot(ana, ana.uid), { ...book, cover: 'https://example.com/x.jpg' }));
+  await denied(setDoc(slot(ana, ana.uid), { ...book, title: '' }));
+  await denied(setDoc(slot(ana, leader.uid), book));
+  await denied(getDoc(slot(leader, ana.uid)));
+  await denied(setDoc(slot(outsider, outsider.uid), book));
+  await deleteDoc(slot(ana, ana.uid));
+});
+
 test('a session made before connecting the calendar gets invites once it is connected', async () => {
   await denied(setDoc(doc(ana.db, 'sessions', 'x'), session()));
   await denied(setDoc(doc(leader.db, 'sessions', 'x'), session({ endsAt: Timestamp.fromMillis(0) })));

@@ -59,6 +59,19 @@ service cloud.firestore {
       allow delete: if (isMember() && uid() == id) || isLeader();
     }
 
+    // A member's reading challenge. Nobody else can see it.
+    match /challenges/{id}/{year}/{prompt} {
+      allow read, delete: if isMember() && uid() == id;
+      allow create, update: if isMember() && uid() == id
+        && year == '2027'
+        && prompt in ['creativity', 'feelings', 'earth', 'society', 'genre', 'history', 'humanity', 'skill', 'new', 'adulting', 'culture', 'future']
+        && request.resource.data.keys().hasOnly(['title', 'author', 'year', 'cover'])
+        && filled(request.resource.data.title, 200)
+        && filled(request.resource.data.author, 200)
+        && (request.resource.data.year == null || request.resource.data.year is int)
+        && (request.resource.data.cover == null || request.resource.data.cover.matches('^(ol:[0-9]{1,12}|gb:[A-Za-z0-9_-]{1,40})$'));
+    }
+
     match /sessions/{id} {
       function valid(s) {
         return s.keys().hasOnly(['book', 'author', 'selectedBy', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'lat', 'lng', 'details'])

@@ -27,6 +27,10 @@ export interface Comment { id: string; body: string; authorId: string; createdAt
 export interface Photo { id: string; authorId: string; createdAt: number }
 /** `photos` is whether Google Drive is connected too. */
 export interface CalendarSettings { connected: boolean; photos: boolean; error: string | null }
+/** `cover` is `ol:` and an Open Library cover number, or `gb:` and a Google Books id. */
+export interface Book { title: string; author: string; year: number | null; cover: string | null }
+/** A member's reading challenge, by prompt id. */
+export type ChallengeBooks = Record<string, Book>;
 export type ReviewAction = 'approve' | 'reject' | 'makeLeader' | 'makeMember';
 
 type Stop = () => void;
@@ -71,6 +75,12 @@ export interface Backend {
   addComment(threadId: string, body: string): Promise<void>;
   deleteComment(threadId: string, commentId: string): Promise<void>;
   react(threadId: string, commentId: string | null, emoji: string | null): Promise<void>;
+
+  /** Members see only their own. */
+  watchChallenge(year: number, cb: (b: ChallengeBooks) => void, onError: OnError): Stop;
+  setChallengeBook(year: number, promptId: string, book: Book | null): Promise<void>;
+  findBooks(title: string, author: string): Promise<Book[]>;
+  coverUrl(cover: string): string;
 
   watchAccounts(cb: (a: Account[]) => void, onError: OnError): Stop;
   review(uid: string, action: ReviewAction): Promise<void>;

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { CalendarSettings, Photo, Session, SessionEdit, SessionSync } from '../backend/types';
 import { Confirm, Cover, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
+import { Challenge } from './Challenge';
 import { PlacePicker } from './MapPage';
 
 const directions = (s: Session) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
@@ -31,6 +32,7 @@ export function Sessions() {
           <div className="hero-in"><div className="marquee"><h1>No session planned yet</h1><p>{isLeader ? 'Add the next book, date and cafe, and everyone gets an invite.' : 'The next book will show up here, and in your calendar.'}</p></div></div>
         )}
       </section>
+      <Challenge />
       <div className="page">
         {isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}
         {later.length > 0 && <><h2>Later</h2><SessionList items={later} /></>}

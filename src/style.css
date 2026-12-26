@@ -8,7 +8,7 @@
   --act: light-dark(#782c39, #83ced1); --patch: light-dark(#782c39, #a94c31);
   --wobble: 255px 18px 225px 18px / 18px 225px 18px 255px;
   --felt: url(./assets/felt-tile.webp); --paper: url(./assets/paper-tile.webp);
-  --display: 'Chelsea Market', 'Patrick Hand', cursive; --hand: 'Patrick Hand', 'Comic Sans MS', cursive; --sign: 'Londrina Solid', 'Patrick Hand', sans-serif;
+  --script: 'Sacramento', cursive; --display: 'Chelsea Market', 'Patrick Hand', cursive; --hand: 'Patrick Hand', 'Comic Sans MS', cursive; --sign: 'Londrina Solid', 'Patrick Hand', sans-serif;
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
@@ -92,6 +92,32 @@ dialog::backdrop { background: #0b2630cc; }
 .marquee p { margin: 6px 0; }
 .hero .button { margin-top: 6px; background-color: var(--deep); color: #fffaf0; }
 .hero .hero-in > a:focus-visible { outline-color: var(--navy); }
+.challenge { background: var(--red) var(--felt); padding: clamp(12px, 3vw, 28px); }
+.poster { max-width: 860px; margin: 0 auto; padding: clamp(22px, 4vw, 40px) clamp(12px, 5vw, 56px); background: #fbf6e8 var(--paper); color: var(--navy); border-radius: 14px; outline: 2px dashed #15333f66; outline-offset: -9px; text-align: center; }
+.poster h2 { font: 400 clamp(30px, 6vw, 52px)/1 var(--sign); text-transform: uppercase; margin: 0; scroll-margin-top: 90px; letter-spacing: .02em; }
+.poster .script { font: 400 clamp(36px, 7vw, 60px)/1 var(--script); color: #a8402a; margin: -2px 0 6px; rotate: -2deg; }
+.poster .problem { color: #9c1f1f; }
+.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px clamp(12px, 3vw, 30px); margin-top: 22px; text-align: left; }
+.slots a { color: inherit; text-decoration: none; display: block; }
+.slots strong { display: block; margin-top: 14px; font-size: 17px; line-height: 1.15; text-wrap: balance; }
+/* A slot is a book standing on a small stack of pages. */
+.slot { aspect-ratio: 2 / 3; display: grid; background: #f0b95a var(--felt); border-radius: 3px; box-shadow: 3px 3px 0 -1px #fffdf6, 4px 4px 0 -1px #15333f99, 6px 6px 0 -1px #fffdf6, 7px 7px 0 -1px #15333f99, 8px 10px 9px #0f2f3c55; }
+.slot > span { place-self: center; font: 40px/1 var(--display); color: #7a4a12; }
+.slots a:hover .slot { rotate: -1.5deg; } .slots a:focus-visible { outline-color: var(--navy); outline-offset: 8px; }
+.jacket, .slot .cover, .fits .cover, .jackets .cover { width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 3px; }
+.jacket { object-fit: cover; background: #d9e6e4; }
+.slot .cover, .jackets .cover { padding: 12px 8px 0 14px; } .slot .cover strong, .jackets .cover strong { font-size: 14px; margin: 0; } .slot .cover span, .jackets .cover span { font-size: 13px; }
+.asks { list-style: disc; padding-left: 22px; } .asks li { margin: 8px 0; }
+.my-slot { scroll-margin-top: 80px; background: var(--card) var(--paper); margin: 32px 0; padding: 18px 20px 24px; border-radius: 3px 16px 4px 14px; box-shadow: 1px 3px 8px #0f2f3c55; }
+.my-slot h2 { margin: 0; } .my-slot .book-head { margin-top: 16px; } .my-slot .slot { width: 132px; flex: none; }
+h3 { font: 400 20px/1.2 var(--display); margin: 0; overflow-wrap: anywhere; }
+.jackets { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px; margin-top: 10px; }
+.jackets button, .fits button { background: none !important; box-shadow: none; outline: 0; padding: 0; min-height: 0; display: block; text-align: left; color: var(--ink); width: 100%; }
+.jackets img, .fits img { box-shadow: 2px 4px 8px #0f2f3c77; }
+.jackets [aria-pressed='true'] { outline: 3px dashed var(--act); outline-offset: 4px; border-radius: 4px; }
+.jackets button:focus-visible, .fits button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.fits { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 26px 18px; margin: 16px 0 24px; }
+.fits strong, .fits span { display: block; line-height: 1.25; } .fits button > strong { margin-top: 12px; } .fits button > span { color: var(--soft); margin-top: 3px; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 26px 16px; margin-top: 16px; }
 .shelf a { color: var(--ink); text-decoration: none; display: block; }
 .shelf .cover { margin-bottom: 10px; } .shelf li:nth-child(odd) .cover { rotate: -1.5deg; } .shelf li:nth-child(even) .cover { rotate: 1.2deg; }
@@ -191,6 +217,7 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
 @media (max-width: 760px) {
   main { padding-bottom: 70px; }
   .gate-form { padding-bottom: 36px; }
+  .slots { grid-template-columns: repeat(3, 1fr); } .slots strong { font-size: 16px; }
   .top { padding-block: 6px; justify-content: flex-end; }
   .logo { margin-right: auto; }
   .top nav { position: fixed; inset: auto 0 0; z-index: 6; margin: 0; background: linear-gradient(#83ced1b0, #83ced1b0), var(--felt) var(--aqua); border-top: 2px dashed #fff1cf99; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); }

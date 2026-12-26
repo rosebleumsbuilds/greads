@@ -8,7 +8,8 @@ import {
   limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
-import type { Account, Backend, Comment, Profile, Session, SessionEdit, SessionSync, Thread } from './types';
+import { coverUrl, findBooks } from './books';
+import type { Account, Backend, Book, Comment, Profile, Session, SessionEdit, SessionSync, Thread } from './types';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -130,6 +131,14 @@ const backend: Backend = {
   deleteComment: (id, commentId) => deleteDoc(doc(db, `threads/${id}/comments/${commentId}`)),
   react: (id, commentId, emoji) => updateDoc(doc(db, commentId ? `threads/${id}/comments/${commentId}` : `threads/${id}`),
     { [`reactions.${uid()}`]: emoji ?? deleteField() }),
+
+  watchChallenge: (year, cb, onError) => onSnapshot(collection(db, `challenges/${uid()}/${year}`),
+    (s) => cb(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as Book]))), onError),
+  async setChallengeBook(year, promptId, book) {
+    const ref = doc(db, `challenges/${uid()}/${year}/${promptId}`);
+    await (book ? setDoc(ref, { title: book.title, author: book.author, year: book.year, cover: book.cover }) : deleteDoc(ref));
+  },
+  findBooks, coverUrl,
 
   watchAccounts: (cb, onError) => onSnapshot(collection(db, 'users'),
     (s) => cb(s.docs.map((d) => ({ ...d.data(), uid: d.id }) as Account)), onError),
