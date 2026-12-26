@@ -76,7 +76,11 @@ s.sessions.filter((x) => x.startsAt < Date.now()).forEach((x, i) => {
 
 // Books the preview can find. A preview can't reach the cover libraries, so it carries small copies of these.
 const suggested = (title: string) => PROMPTS.flatMap((p) => p.books).find((b) => b.title === title)!;
-const LIBRARY: Book[] = [...PROMPTS.flatMap((p) => p.books)];
+const LIBRARY: Book[] = [...PROMPTS.flatMap((p) => p.books),
+  ...['K5IyEAAAQBAJ', '49YzEAAAQBAJ'].map((c) => ({ title: 'Piranesi', author: 'Susanna Clarke', year: 2020, cover: `gb:${c}` })),
+  ...['AV6HtAEACAAJ', '3osCkAEACAAJ'].map((c) => ({ title: 'Pachinko', author: 'Min Jin Lee', year: 2017, cover: `gb:${c}` })),
+  ...['5iH7zwEACAAJ', 'IB0UbBGiSdsC'].map((c) => ({ title: 'Rebecca', author: 'Daphne du Maurier', year: 1938, cover: `gb:${c}` })),
+  ...['89-2ZXYsuAQC', 'nvE5PgAACAAJ'].map((c) => ({ title: 'Kindred', author: 'Octavia E. Butler', year: 1979, cover: `gb:${c}` }))];
 s.challenge = { rose: { creativity: suggested('Bird by Bird'), feelings: suggested('Crying in H Mart'), future: suggested('Station Eleven') }, mika: { humanity: suggested('The House in the Cerulean Sea') } };
 const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
 

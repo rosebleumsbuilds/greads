@@ -21,6 +21,8 @@ function BookCover({ book, look = false }: { book: Book; look?: boolean }) {
   return cover && !broken ? <img className="jacket" src={backend.coverUrl(cover)} alt="" loading="lazy" onError={() => setBroken(true)} /> : <Cover title={book.title} author={book.author} />;
 }
 
+const Credit = () => <small className="credit">Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a></small>;
+
 /** The poster on the home page: twelve slots, each opening its prompt. */
 export function Challenge() {
   const { value, error } = useMyBooks();
@@ -37,6 +39,7 @@ export function Challenge() {
           return <li key={p.id}><Link to={`/challenge/${p.id}`} aria-label={`${p.label}. ${b ? `Your book: ${b.title}` : 'Empty'}`}>
             <div className="slot">{b ? <BookCover book={b} /> : <span aria-hidden="true">+</span>}</div><strong>{p.label}</strong></Link></li>;
         })}</ul>
+        <Credit />
       </div>
     </section>
   );
@@ -75,7 +78,7 @@ export function PromptPage() {
       <p className="muted">Read one of these? Tap it to put it in your slot.</p>
       <ul className="fits">{p.books.map((b) => (
         <li key={b.title}><button type="button" onClick={() => use(b)}><BookCover book={b} look /><strong>{b.title}</strong><span>{credit(b)}</span></button></li>))}</ul>
-      <small>Covers come from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a>.</small>
+      <Credit />
     </div>
   );
 }

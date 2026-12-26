@@ -7,7 +7,8 @@ const ask = async (url: string) => { const r = await fetch(url, { signal: AbortS
 
 async function openLibrary(title: string, author: string): Promise<Book[]> {
   const q = new URLSearchParams({ title: title.replace(/[’']/g, "'"), ...(author && { author }), fields: 'title,author_name,first_publish_year,cover_i', limit: '10' });
-  const { docs = [] } = await ask(`https://openlibrary.org/search.json?${q}`);
+  const url = `https://openlibrary.org/search.json?${q}`;
+  const { docs = [] } = await ask(url).catch(() => ask(url)); // it drops the odd request
   return docs.filter((d: { cover_i?: number }) => d.cover_i && d.cover_i > 0)
     .map((d: { title: string; author_name?: string[]; first_publish_year?: number; cover_i: number }) =>
       ({ title: d.title, author: d.author_name?.[0] ?? '', year: d.first_publish_year ?? null, cover: `ol:${d.cover_i}` }));
@@ -45,6 +46,6 @@ export function findBooks(title: string, author: string): Promise<Book[]> {
 
 export function coverUrl(cover: string): string {
   const id = encodeURIComponent(cover.slice(3));
-  return cover.startsWith('ol:') ? `https://covers.openlibrary.org/b/id/${id}-M.jpg`
-    : `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=1&source=gbs_api`;
+  return cover.startsWith('ol:') ? `https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`
+    : `https://books.google.com/books/content?id=${id}&printsec=frontcover&img=1&zoom=1&w=400&source=gbs_api`;
 }
