@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Comment, Reactions, Thread } from '../backend/types';
+import { SpoilerInput, Spoilers, withoutSpoilers } from '../spoilers';
 import { Author, Avatar, Confirm, Cover, Empty, Field, Loading, Problem, ago, submit, useAction, useClub, useLive } from '../ui';
+import { MeetingGuide } from './Guide';
 
 const EMOJI: [string, string][] = [['❤️', 'Love'], ['👍', 'Like'], ['😂', 'Funny'], ['😮', 'Surprised'], ['😢', 'Sad'], ['📚', 'Adding to my list']];
 const PAGE = 30;
@@ -32,7 +34,7 @@ function ThreadRow({ t }: { t: Thread }) {
       {t.kind === 'book' ? <Cover title={t.title} size="s" /> : <Avatar profile={p} size={44} />}
       <div>
         <h2>{t.title}</h2>
-        <p>{t.kind === 'book' ? `Book of the month${t.bookAuthor ? `, by ${t.bookAuthor}` : ''}` : `${p?.displayName ?? 'Former member'}: ${t.body}`}</p>
+        <p>{t.kind === 'book' ? `Book of the month${t.bookAuthor ? `, by ${t.bookAuthor}` : ''}` : `${p?.displayName ?? 'Former member'}: ${withoutSpoilers(t.body)}`}</p>
         <small>{t.commentCount === 0 ? 'No comments yet' : `${t.commentCount} comment${t.commentCount > 1 ? 's' : ''}, last ${ago(t.lastActivityAt)}`}</small>
       </div>
     </Link>
@@ -47,7 +49,7 @@ function NewThread({ onCancel }: { onCancel: () => void }) {
   return (
     <form className="panel" onSubmit={submit(() => run(async () => { nav(`/talk/${await backend.createThread(title.trim(), body.trim())}`); }))}>
       <Field label="Title"><input required autoFocus maxLength={150} pattern=".*\S.*" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label="What’s on your mind?"><textarea rows={4} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+      <SpoilerInput label="What’s on your mind?" rows={4} max={5000} value={body} onChange={setBody} />
       <Problem>{error}</Problem>
       <div className="row"><button disabled={busy}>Post</button><button type="button" className="quiet" onClick={onCancel}>Cancel</button></div>
     </form>
@@ -71,17 +73,18 @@ export function ThreadPage() {
       <Link to="/talk" className="back">All threads</Link>
       <article className="post">
         {t.kind === 'book'
-          ? <div className="book-head"><Cover title={t.title} size="s" /><div><h1>{t.title}</h1><p>{t.bookAuthor && `by ${t.bookAuthor}. `}Share what you think, and warn people about spoilers.</p></div></div>
-          : <><h1>{t.title}</h1><Byline uid={t.authorId} at={t.createdAt} />{t.body && <p className="prose">{t.body}</p>}</>}
+          ? <div className="book-head"><Cover title={t.title} size="s" /><div><h1>{t.title}</h1><p>{t.bookAuthor && `by ${t.bookAuthor}. `}Share what you think, and hide any spoilers.</p></div></div>
+          : <><h1>{t.title}</h1><Byline uid={t.authorId} at={t.createdAt} />{t.body && <p className="prose"><Spoilers text={t.body} /></p>}</>}
         <div className="under"><Reacts reactions={t.reactions} threadId={t.id} commentId={null} />
           {canDelete && <Confirm label="Delete thread" question="Delete this thread and all its comments? This can’t be undone." yes="Delete thread" onYes={async () => { await backend.deleteThread(t.id); nav('/talk'); }} />}</div>
       </article>
+      {t.kind === 'book' && <><MeetingGuide t={t} /><h2>Discussion</h2></>}
       <Problem>{comments.error}</Problem>
       {comments.value?.length === count && <button className="outline" onClick={() => setCount(count + 100)}>Show earlier comments</button>}
       <ul className="comments">{comments.value?.map((c) => (
         <li key={c.id}>
           <Byline uid={c.authorId} at={c.createdAt} />
-          <p className="prose">{c.body}</p>
+          <p className="prose"><Spoilers text={c.body} /></p>
           <div className="under"><Reacts reactions={c.reactions} threadId={t.id} commentId={c.id} />
             {(isLeader || c.authorId === me.uid) && <Confirm label="Delete" question="Delete this comment? This can’t be undone." yes="Delete comment" onYes={() => backend.deleteComment(t.id, c.id)} />}</div>
         </li>))}</ul>
@@ -100,8 +103,7 @@ function Reply({ threadId }: { threadId: string }) {
   const { busy, error, run } = useAction();
   return (
     <form className="reply" onSubmit={submit(async () => { if (body.trim() && await run(() => backend.addComment(threadId, body.trim()))) setBody(''); })}>
-      <textarea aria-label="Your comment" placeholder="Add a comment" rows={2} maxLength={3000} value={body} onChange={(e) => setBody(e.target.value)} />
-      <button disabled={busy || !body.trim()}>Comment</button>
+      <SpoilerInput label="Add a comment" rows={2} max={3000} value={body} onChange={setBody}><button disabled={busy || !body.trim()}>Comment</button></SpoilerInput>
       <Problem>{error}</Problem>
     </form>
   );

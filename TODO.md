@@ -1,12 +1,12 @@
 # GReads to-do list
 
-Features planned for GReads. Next-book voting is done. RSVP and the meeting guide are the suggested place to continue.
+Features planned for GReads. Next-book voting and the meeting guide are done. RSVP is the suggested place to continue.
 
 | # | Feature | Description | Status | Assigned | Work estimate (in days) | Start date | End date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **Next-book voting** | Members suggest titles, with covers, and vote for the ones they'd read. A leader draws a member at random, and that member sees the votes and makes the final choice, which can be used to start the next session. | Done | Claude | 3 | 2026-12-27 | 2026-12-27 |
 | 2 | **RSVP and attendance** | Members say whether they're coming to each session, so the host knows how big a table to book. Afterwards, a leader can record who came. | Not yet started | Unassigned | 3 | | |
-| 3 | **Meeting guide** | Discussion questions for each book, shown on its session page. Spoiler tags hide parts of questions and comments until a member taps them, so slower readers stay safe. | Not yet started | Unassigned | 3 | | |
+| 3 | **Meeting guide** | Each book's discussion thread opens with its meeting guide: four questions asked for every book, plus ones chosen by the member who picked it. Other members leave ideas in a question box for that member to choose from. Spoiler tags hide parts of questions and comments until a member taps them, so slower readers stay safe. | Done | Claude | 3 | 2026-12-27 | 2026-12-27 |
 | 4 | **Club bookshelf** | Every book the club has read, with its cover, average rating and members' one-line reviews. | Not yet started | Unassigned | 3 | | |
 | 5 | **Reading progress** | Members mark the page or percent they've reached in the current book, and see how others are doing. | Not yet started | Unassigned | 2 | | |
 | 6 | **Quote wall** | Members save favorite lines from each book, shown as small cards. | Not yet started | Unassigned | 2 | | |

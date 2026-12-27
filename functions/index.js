@@ -392,6 +392,10 @@ async function finishRound(session) {
 
 const bookKey = (s) => `${s.book}|${s.author}`.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}|]+/gu, '');
 
+/** A thread is only cleared away while nobody has written in it, in the comments or the question box. */
+const isUnused = async (thread, get = (q) => q.get()) =>
+  thread.data()?.commentCount === 0 && (await get(thread.ref.collection('questions').limit(1))).empty;
+
 /** One thread per book: two sessions on the same book share it, and fixing a typo renames it. */
 async function syncBookThread(id, session) {
   const syncRef = db.doc(`sessionSync/${id}`);
@@ -401,12 +405,13 @@ async function syncBookThread(id, session) {
     const mine = threadId ? await tx.get(db.doc(`threads/${threadId}`)) : null;
     const sameBook = (await tx.get(db.collection('threads').where('bookKey', '==', key).limit(1))).docs[0];
     const sharedBy = threadId ? (await tx.get(db.collection('sessionSync').where('threadId', '==', threadId))).size : 0;
+    const unused = mine?.exists && sharedBy <= 1 && await isUnused(mine, (q) => tx.get(q));
     const names = { title: session.book, bookAuthor: session.author, bookKey: key };
 
     if (sameBook) {
       if (sameBook.id === threadId) return void tx.update(sameBook.ref, names);
       tx.set(syncRef, { threadId: sameBook.id }, { merge: true });
-      if (mine?.exists && sharedBy <= 1 && mine.data().commentCount === 0) tx.delete(mine.ref);
+      if (unused) tx.delete(mine.ref);
       return;
     }
     if (mine?.exists && sharedBy <= 1) return void tx.update(mine.ref, names);
@@ -419,13 +424,29 @@ async function syncBookThread(id, session) {
   });
 }
 
+/** Records which sessions a book thread belongs to, and who picked the book, because they run its meeting guide. */
+async function linkSessions(threadId) {
+  await db.runTransaction(async (tx) => {
+    const thread = await tx.get(db.doc(`threads/${threadId}`));
+    const synced = (await tx.get(db.collection('sessionSync').where('threadId', '==', threadId))).docs;
+    const sessions = synced.length ? await tx.getAll(...synced.map((d) => db.doc(`sessions/${d.id}`))) : [];
+    if (!thread.exists) return;
+    const current = sessions.filter((s) => s.exists);
+    const pickerIds = [...new Set(current.map((s) => s.data().selectedById).filter(Boolean))];
+    tx.update(thread.ref, { sessionIds: current.map((s) => s.id), pickerIds });
+  });
+}
+
 export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', secrets: [GOOGLE_CLIENT_SECRET] }, async (event) => {
   const { id } = event.params;
   // Events can arrive late or out of order, so work from the session as it is now.
   const session = (await db.doc(`sessions/${id}`).get()).data();
   if (session) {
     if (!event.data.before.exists) await finishRound(session);
+    const threadOf = async () => (await db.doc(`sessionSync/${id}`).get()).data()?.threadId;
+    const was = await threadOf();
     await syncBookThread(id, session);
+    for (const threadId of new Set([was, await threadOf()])) if (threadId) await linkSessions(threadId);
     await syncInvites(id);
     return;
   }
@@ -444,7 +465,8 @@ export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', s
   if (sync?.threadId) {
     const shared = await db.collection('sessionSync').where('threadId', '==', sync.threadId).limit(1).get();
     const thread = await db.doc(`threads/${sync.threadId}`).get();
-    if (shared.empty && thread.data()?.commentCount === 0) await thread.ref.delete();
+    if (shared.empty && await isUnused(thread)) await thread.ref.delete();
+    else await linkSessions(sync.threadId);
   }
 });
 
@@ -458,4 +480,5 @@ async function recount(threadId, activity) {
 }
 export const onCommentCreated = onDocumentCreated('threads/{id}/comments/{commentId}', (e) => recount(e.params.id, true));
 export const onCommentDeleted = onDocumentDeleted('threads/{id}/comments/{commentId}', (e) => recount(e.params.id, false));
-export const onThreadDeleted = onDocumentDeleted('threads/{id}', (e) => db.recursiveDelete(db.collection(`threads/${e.params.id}/comments`)));
+export const onThreadDeleted = onDocumentDeleted('threads/{id}', (e) =>
+  Promise.all(['comments', 'questions'].map((c) => db.recursiveDelete(db.collection(`threads/${e.params.id}/${c}`)))));

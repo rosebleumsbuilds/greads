@@ -207,6 +207,16 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
 .accounts .row { margin: 0; }
 .person { flex: 1 1 180px; } .person strong, .person span { display: block; overflow-wrap: anywhere; } .person span { color: var(--soft); font-size: 17px; line-height: 1.35; }
 
+.spoiler { display: inline; min-height: 0; padding: 1px 10px; font-size: inherit; line-height: inherit; background-color: var(--deep); color: #fffaf0; border-radius: 8px; outline: 0; box-shadow: none; vertical-align: baseline; }
+.spoiler.shown { background: var(--panel) !important; color: var(--ink); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.spoiler:hover:not(:disabled) { transform: none; }
+.writer { margin-top: 16px; } .writer .row { margin-top: 6px; justify-content: space-between; } .reply .writer { margin: 0; grid-column: 1 / -1; }
+.guide h2 { margin: 0; font-size: 26px; } .guide h3 { margin-top: 22px; }
+.guide ol { list-style: decimal; padding-left: 26px; } .guide ol > li { padding: 6px 0 6px 4px; }
+.guide li p { margin: 0; white-space: pre-wrap; } .guide li .row { margin-top: 0; gap: 0 8px; }
+.guide .box { margin-top: 24px; padding-top: 18px; border-top: 2px dashed var(--line); }
+.guide .box h3 { margin: 0; } .guide .box li { padding: 12px 0; border-bottom: 2px dashed var(--line); }
+
 .draw h2 { margin: 0; font-size: 26px; } .draw > .button { margin-top: 12px; }
 .drawn { display: flex; gap: 18px; align-items: center; } .drawn .slot { width: 96px; flex: none; } .drawn p { margin: 4px 0; }
 .randomizer { margin-top: 16px; padding-top: 12px; border-top: 2px dashed var(--line); }

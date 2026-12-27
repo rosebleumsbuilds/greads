@@ -5,6 +5,7 @@ import type { CalendarSettings, Photo, Session, SessionEdit, SessionSync } from 
 import { Confirm, Cover, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
 import { Challenge } from './Challenge';
 import { PlacePicker } from './MapPage';
+import { GuideLink } from './Guide';
 import { NextBookNews } from './NextBook';
 
 const directions = (s: Session) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
@@ -138,6 +139,7 @@ export function SessionPage() {
         <dt>Venue</dt><dd>{s.venue}{s.address && <><br />{s.address}</>}<br /><a href={directions(s)} target="_blank" rel="noreferrer">Open in Google Maps</a></dd>
         {s.details && <><dt>Details</dt><dd className="prose">{s.details}</dd></>}
       </dl>
+      <GuideLink sessionId={s.id} />
       <Album s={s} />
       {isLeader && <>
         <Invites id={s.id} />
@@ -193,12 +195,20 @@ function Editor({ session }: { session?: Session }) {
   const set = (patch: Partial<typeof f>) => setF((v) => ({ ...v, ...patch }));
   const text = (key: 'book' | 'author' | 'selectedBy' | 'venue' | 'address' | 'details') => ({ value: f[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
 
+  // The name stays free text, but whoever it belongs to gets to run the book's meeting guide.
+  const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const named = profiles?.filter((p) => same(p.displayName, f.selectedBy)) ?? [];
+  const picker = start?.selectedById && same(start.selectedBy, f.selectedBy) ? start.selectedById : named.length === 1 ? named[0].uid : null;
+  const pickerHint = picker ? 'They can put together this book’s meeting guide.'
+    : f.selectedBy.trim() ? `${named.length ? 'More than one member has' : 'No member has'} this name, so only leaders can edit this book’s meeting guide.`
+      : 'Choose the member who picked the book, so they can put together its meeting guide.';
+
   const save = () => run(async () => {
     const startsAt = new Date(`${f.date}T${f.start}`).getTime();
     let endsAt = new Date(`${f.date}T${f.end}`).getTime();
     if (endsAt <= startsAt) endsAt += 864e5; // ends after midnight
     const edit: SessionEdit = {
-      book: f.book.trim(), author: f.author.trim(), selectedBy: f.selectedBy.trim(), startsAt, endsAt,
+      book: f.book.trim(), author: f.author.trim(), selectedBy: f.selectedBy.trim(), selectedById: picker, startsAt, endsAt,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       venue: f.venue.trim(), address: f.address.trim(), lat: f.lat, lng: f.lng, details: f.details.trim(),
     };
@@ -211,7 +221,7 @@ function Editor({ session }: { session?: Session }) {
       <p className="muted">Upcoming sessions are sent to every member’s calendar. Past ones go straight on the map without emailing anyone. Add photos from the session’s page once it has started.</p>
       <Field label="Book"><input required maxLength={200} {...text('book')} /></Field>
       <Field label="Author"><input maxLength={200} {...text('author')} /></Field>
-      <Field label="Selected by"><input maxLength={100} list="members" {...text('selectedBy')} /></Field>
+      <Field label="Selected by" hint={pickerHint}><input maxLength={100} list="members" {...text('selectedBy')} /></Field>
       <datalist id="members">{profiles?.map((p) => <option key={p.uid} value={p.displayName} />)}</datalist>
       <div className="three">
         <Field label="Date"><input required type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></Field>

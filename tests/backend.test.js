@@ -317,3 +317,51 @@ test('adding the chosen book’s session finishes the round and keeps the other 
   const left = (await getDocs(collection(ana.db, 'suggestions'))).docs.map((d) => d.id);
   assert.deepEqual(left, ['ove']);
 });
+
+const question = (uid, over = {}) => ({ text: 'Would you leave the House?', authorId: uid, createdAt: serverTimestamp(), guideAt: null, ...over });
+const threadFor = async (v, id) => (await getDocs(query(collection(v.db, 'threads'), where('sessionIds', 'array-contains', id)))).docs[0];
+
+test('whoever picked the book runs its meeting guide, and other members fill the question box', async () => {
+  const ben = await signUp('guide_ben');
+  await leader.call('reviewMember', { uid: ben.uid, action: 'approve' });
+  await setDoc(doc(leader.db, 'sessions', 'guide'), session({ book: 'Circe', author: 'Madeline Miller', selectedById: ana.uid }));
+  const { id } = await until(() => threadFor(ana, 'guide'), 'the thread to be linked to its session');
+  const box = (v) => collection(v.db, `threads/${id}/questions`);
+  const at = (v, q) => doc(v.db, `threads/${id}/questions/${q}`);
+  assert.deepEqual((await getDoc(doc(ana.db, 'threads', id))).data().pickerIds, [ana.uid]);
+
+  await setDoc(at(ben, 'ben1'), question(ben.uid));
+  await setDoc(at(ana, 'ana1'), question(ana.uid, { guideAt: serverTimestamp() }));
+  await denied(addDoc(box(ben), question(ben.uid, { guideAt: serverTimestamp() })));
+  await denied(addDoc(box(ben), question(ana.uid)));
+  await denied(addDoc(box(ben), question(ben.uid, { text: '' })));
+  await denied(addDoc(box(outsider), question(outsider.uid)));
+  await denied(getDocs(box(outsider)));
+  await denied(updateDoc(doc(ben.db, 'threads', id), { pickerIds: [ben.uid] }));
+
+  await updateDoc(at(ben, 'ben1'), { text: 'Reworded' });
+  await denied(updateDoc(at(ben, 'ben1'), { guideAt: serverTimestamp() }));
+  await denied(updateDoc(at(ana, 'ben1'), { text: 'Not my words' }));
+  await updateDoc(at(ana, 'ben1'), { guideAt: serverTimestamp() });
+  await denied(updateDoc(at(ben, 'ben1'), { text: 'Changed once chosen' }));
+  await denied(deleteDoc(at(ben, 'ben1')));
+  await denied(deleteDoc(at(ben, 'ana1')));
+  await updateDoc(at(ana, 'ana1'), { text: 'The picker can still edit their own' });
+  await updateDoc(at(leader, 'ben1'), { guideAt: null });
+  await deleteDoc(at(ben, 'ben1'));
+
+  const chat = await addDoc(collection(ben.db, 'threads'), thread(ben.uid));
+  await denied(addDoc(collection(chat, 'questions'), question(ben.uid)));
+
+  // Handing the book to someone else hands over the guide.
+  await updateDoc(doc(leader.db, 'sessions', 'guide'), { selectedById: ben.uid });
+  await until(async () => (await getDoc(doc(ana.db, 'threads', id))).data().pickerIds[0] === ben.uid, 'the new picker');
+  await denied(updateDoc(at(ana, 'ana1'), { guideAt: null }));
+  await updateDoc(at(ben, 'ana1'), { guideAt: null });
+
+  // A thread with questions outlives its session, even without comments. Deleting it clears them.
+  await deleteDoc(doc(leader.db, 'sessions', 'guide'));
+  await until(async () => (await getDoc(doc(ana.db, 'threads', id))).data()?.pickerIds.length === 0, 'the session to be unlinked');
+  await deleteDoc(doc(leader.db, 'threads', id));
+  await until(async () => (await getDocs(box(ana))).empty, 'question cleanup');
+});

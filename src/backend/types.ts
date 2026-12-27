@@ -9,6 +9,8 @@ export interface Profile extends ProfileEdit { uid: string; username: string }
 
 export interface SessionEdit {
   book: string; author: string; selectedBy: string;
+  /** The member behind `selectedBy`, who runs the book's meeting guide. Null when the name isn't a member's. */
+  selectedById?: string | null;
   startsAt: number; endsAt: number; timeZone: string;
   venue: string; address: string; lat: number | null; lng: number | null; details: string;
 }
@@ -21,8 +23,12 @@ export type Reactions = Record<string, string>;
 export interface Thread {
   id: string; kind: 'book' | 'member'; title: string; body: string; bookAuthor?: string; authorId: string | null;
   createdAt: number; lastActivityAt: number; commentCount: number; reactions: Reactions;
+  /** Book threads only: whoever picked the book, who runs its meeting guide. */
+  pickerIds?: string[];
 }
 export interface Comment { id: string; body: string; authorId: string; createdAt: number; reactions: Reactions }
+/** A discussion question for a book. `guideAt` is when it joined the meeting guide, or null while it waits in the question box. */
+export interface Question { id: string; text: string; authorId: string; createdAt: number; guideAt: number | null }
 
 export interface Photo { id: string; authorId: string; createdAt: number }
 /** `photos` is whether Google Drive is connected too. */
@@ -79,6 +85,17 @@ export interface Backend {
   addComment(threadId: string, body: string): Promise<void>;
   deleteComment(threadId: string, commentId: string): Promise<void>;
   react(threadId: string, commentId: string | null, emoji: string | null): Promise<void>;
+
+  /** The book thread that belongs to a session, or null while it is still being made. */
+  watchSessionThread(sessionId: string, cb: (threadId: string | null) => void, onError: OnError): Stop;
+  /** Oldest first. */
+  watchQuestions(threadId: string, cb: (q: Question[]) => void, onError: OnError): Stop;
+  /** Any member can add to the question box. Only leaders and whoever picked the book can add to the guide. */
+  addQuestion(threadId: string, text: string, inGuide: boolean): Promise<void>;
+  editQuestion(threadId: string, questionId: string, text: string): Promise<void>;
+  /** Moves a question between the question box and the guide. */
+  setInGuide(threadId: string, questionId: string, inGuide: boolean): Promise<void>;
+  deleteQuestion(threadId: string, questionId: string): Promise<void>;
 
   /** Members see only their own. */
   watchChallenge(year: number, cb: (b: ChallengeBooks) => void, onError: OnError): Stop;

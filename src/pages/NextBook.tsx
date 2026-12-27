@@ -116,7 +116,7 @@ function Draw({ next }: { next: NextBook }) {
                 <p>{mine ? 'The next book is your choice. Pick one from the list below, or suggest your own first and then choose it.' : 'was drawn to choose the next book. Your votes help them decide.'}</p></div></div>}
         </div>}
       {isLeader && <>
-        {pick && !shuffling && <Link className="button" to="/sessions/new" state={{ book: pick.title, author: pick.author, selectedBy: picker?.displayName ?? '' }}>Add its session</Link>}
+        {pick && !shuffling && <Link className="button" to="/sessions/new" state={{ book: pick.title, author: pick.author, selectedBy: picker?.displayName ?? '', selectedById: picker?.uid ?? null }}>Add its session</Link>}
         <Randomizer next={next} show={setShuffling} busy={!!shuffling} />
       </>}
     </section>

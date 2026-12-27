@@ -94,8 +94,9 @@ service cloud.firestore {
 
     match /sessions/{id} {
       function valid(s) {
-        return s.keys().hasOnly(['book', 'author', 'selectedBy', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'lat', 'lng', 'details'])
+        return s.keys().hasOnly(['book', 'author', 'selectedBy', 'selectedById', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'lat', 'lng', 'details'])
           && filled(s.book, 200) && text(s.author, 200) && text(s.selectedBy, 100)
+          && (s.get('selectedById', null) == null || filled(s.selectedById, 128))
           && s.startsAt is timestamp && s.endsAt is timestamp && s.endsAt > s.startsAt
           && filled(s.timeZone, 60)
           && filled(s.venue, 200) && text(s.address, 400) && text(s.details, 3000)
@@ -136,6 +137,29 @@ service cloud.firestore {
           && request.resource.data.reactions == {};
         allow update: if isMember() && onlyMyReaction();
         allow delete: if isLeader() || (isMember() && resource.data.authorId == uid());
+      }
+
+      // Questions for a book's meeting. One with a guideAt time is in the guide; the rest wait in the question box.
+      match /questions/{questionId} {
+        function thread() { return get(/databases/$(database)/documents/threads/$(id)).data; }
+        // The member who picked the book runs its guide. The functions keep pickerIds up to date.
+        function runsGuide() { return isLeader() || (isMember() && uid() in thread().get('pickerIds', [])); }
+        function ownInBox() { return isMember() && resource.data.authorId == uid() && resource.data.guideAt == null; }
+
+        allow read: if isMember();
+        allow create: if isMember()
+          && exists(/databases/$(database)/documents/threads/$(id)) && thread().kind == 'book'
+          && request.resource.data.keys().hasOnly(['text', 'authorId', 'createdAt', 'guideAt'])
+          && filled(request.resource.data.text, 500)
+          && request.resource.data.authorId == uid()
+          && request.resource.data.createdAt == request.time
+          && (request.resource.data.guideAt == null || (request.resource.data.guideAt == request.time && runsGuide()));
+        // Nobody can reword someone else's question, or change their own once it is in a guide they don't run.
+        allow update: if (changed().hasOnly(['guideAt'])
+              && (request.resource.data.guideAt == null || request.resource.data.guideAt == request.time) && runsGuide())
+          || (changed().hasOnly(['text']) && filled(request.resource.data.text, 500)
+              && resource.data.authorId == uid() && (ownInBox() || runsGuide()));
+        allow delete: if ownInBox() || runsGuide();
       }
     }
 

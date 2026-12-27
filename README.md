@@ -32,7 +32,9 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
 - **Session photos.** Members add photos through the app, and they are stored in the leader's Google
   Drive. Members can't change or delete photos. Leaders can remove them.
 - **Discussions.** Each book gets its own thread automatically, and members can start others. Members can
-  comment, and react to posts and comments with emoji.
+  comment, react to posts and comments with emoji, and hide spoilers until they're tapped.
+- **Meeting guide.** Each book's thread starts with its discussion questions: four for every book, and more
+  chosen by the member who picked it. Anyone can leave ideas in the question box for that member to add.
 - **Member profiles.** A bio, favorite genre, top three books, and either a photo or one of 42 clay
   characters: a girl, a guy and a creature for each of 14 genres. Only approved members can see them.
 - **2027 reading challenge.** Twelve prompts, each with guide questions and suggested books. Members fill
@@ -99,6 +101,8 @@ greads/
 | `ui.tsx` | Shared pieces: avatars, book covers, form fields, dates, photo shrinking |
 | `style.css` | All the styling, including dark mode |
 | `challenge.ts` | The reading challenge's year, prompts, guide questions and suggested books |
+| `guide.ts` | The questions asked at every meeting |
+| `spoilers.tsx` | Covers spoilers until they're tapped, and the text box that marks them |
 | `characters.ts` | The 42 profile characters, with their names and genres |
 | `maps.ts` | Loads Google Maps and draws the pins |
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
@@ -107,6 +111,7 @@ greads/
 | `pages/NextBook.tsx` | Book suggestions, votes, and the randomizer that draws who chooses |
 | `pages/MapPage.tsx` | The session map, and the cafe search used when adding a session |
 | `pages/Talk.tsx` | Discussion threads, comments and reactions |
+| `pages/Guide.tsx` | The meeting guide and question box at the top of a book's thread |
 | `pages/Members.tsx` | Member list, profiles and profile editing |
 | `pages/Admin.tsx` | The leader's desk |
 | `backend/types.ts` | The data types, and the list of everything a backend must do |
@@ -180,7 +185,7 @@ If you find a security problem, please don't post the details in a public issue.
 
 ## Privacy
 
-- Profiles, sessions, photos, discussions, book suggestions and votes are visible only to approved members.
+- Profiles, sessions, photos, discussions, meeting questions, book suggestions and votes are visible only to approved members.
 - Members' email addresses are visible only to leaders, and calendar invites hide the guest list.
 - Firebase Authentication handles passwords. The app's database never stores them.
 - The app can reach only the calendar and Drive files it creates in the leader's Google account.

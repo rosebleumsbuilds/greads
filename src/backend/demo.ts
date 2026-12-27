@@ -1,6 +1,6 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
 import { PROMPTS } from '../challenge';
-import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Session, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Session, SessionSync, Suggestion, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -30,10 +30,11 @@ const s = {
     ['s4', 'Rebecca', 'Daphne du Maurier', 'Pia Cruz', -76, 'Second Shelf Cafe', 14.5531, 121.0506, 'Everyone wore black.'],
     ['s5', 'Kindred', 'Octavia E. Butler', 'Theo Lim', -104, 'Kettle & Spine', 14.5842, 121.0563, 'A quiet, serious one.'],
   ].map(([sid, book, author, selectedBy, days, venue, lat, lng, details]) => ({
-    id: sid, book, author, selectedBy, startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', lat, lng, details,
+    id: sid, book, author, selectedBy, selectedById: { 'Theo Lim': 'theo', 'Mika Tan': 'mika', 'Jo Alvarez': 'jo.reads', 'Pia Cruz': 'paperback_pia' }[selectedBy as string], startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', lat, lng, details,
   })) as Session[],
   threads: [] as Thread[],
   comments: {} as Record<string, Comment[]>,
+  questions: {} as Record<string, Question[]>,
   challenge: {} as Record<string, ChallengeBooks>,
   avatars: {} as Record<string, string>,
   photos: {} as Record<string, (Photo & { jpeg: string })[]>,
@@ -52,10 +53,21 @@ const say = (thread: string, authorId: string, body: string, hoursAgo: number, r
 };
 s.threads.push({ id: 't-cafe', kind: 'member', title: 'Cafes with big tables?', body: 'We were nine last time and it got tight. Where should we try next?', authorId: 'jo.reads', createdAt: Date.now() - 50 * 36e5, lastActivityAt: 0, commentCount: 0, reactions: { mika: '👍' } });
 say('t-s1', 'theo', 'I picked this one. It’s about making games, but really it’s about friendship.', 30, { mika: '❤️', rose: '📚' });
-say('t-s1', 'mika', 'Chapter seven. That’s all I’ll say.', 9, { theo: '😮', 'jo.reads': '😢', paperback_pia: '😮' });
+say('t-s1', 'mika', 'Chapter seven. ||I had to put the book down when Marx was shot.|| That’s all I’ll say.', 9, { theo: '😮', 'jo.reads': '😢', paperback_pia: '😮' });
 say('t-s1', 'paperback_pia', 'No spoilers please, I’m on page 40!', 3, { mika: '😂' });
 say('t-s2', 'jo.reads', 'I still think the House was kind to him.', 200, { mika: '❤️' });
 say('t-cafe', 'theo', 'Lantern Coffee has a long table upstairs if you call ahead.', 26, { 'jo.reads': '👍' });
+const ask = (thread: string, authorId: string, text: string, inGuide: boolean) => {
+  const list = (s.questions[thread] ??= []); const at = Date.now() - (40 - list.length) * 36e5;
+  list.push({ id: id(), text, authorId, createdAt: at, guideAt: inGuide ? at : null });
+};
+ask('t-s1', 'theo', 'Are Sam and Sadie better as friends or as rivals?', true);
+ask('t-s1', 'theo', 'Which of their games would you most want to play?', true);
+ask('t-s1', 'mika', '||Was the Pioneers chapter a kindness or a trick?|| I can’t decide.', false);
+ask('t-s1', 'paperback_pia', 'Did you need to like games to like this book?', false);
+ask('t-s2', 'mika', 'Would you leave the House?', true);
+ask('t-s2', 'jo.reads', 'What do the statues mean to Piranesi?', false);
+ask('t-s2', 'theo', '||When did you work out who the Other was?||', false);
 
 /** Little drawn cafe scenes standing in for real photos. */
 function scene(wall: string, table: string, book: string) {
@@ -97,6 +109,7 @@ const changed = () => listeners.forEach((f) => f());
 const watch = <T,>(read: () => T, cb: (v: T) => void) => {
   const run = () => cb(read()); listeners.add(run); queueMicrotask(run); return () => { listeners.delete(run); };
 };
+const sessionsOf = (t: Thread) => (t.kind === 'book' ? s.sessions.filter((x) => plain(x.book) === plain(t.title)) : []);
 const find = (uid: string) => s.accounts.find((a) => a.uid === uid);
 const active = () => s.profiles.filter((p) => find(p.uid)?.status === 'approved').map((p) => ({ ...p }));
 
@@ -142,7 +155,7 @@ const backend: Backend = {
   async addPhoto(sid, jpeg) { (s.photos[sid] ??= []).push({ id: id(), authorId: s.me, createdAt: Date.now(), jpeg }); changed(); },
   async deletePhoto(sid, pid) { s.photos[sid] = s.photos[sid].filter((p) => p.id !== pid); changed(); },
   watchThreads: (n, cb) => watch(() => [...s.threads].sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, n), cb),
-  watchThread: (tid, cb) => watch(() => { const t = s.threads.find((x) => x.id === tid); return t ? { ...t } : null; }, cb),
+  watchThread: (tid, cb) => watch(() => { const t = s.threads.find((x) => x.id === tid); return t ? { ...t, pickerIds: sessionsOf(t).flatMap((x) => x.selectedById ?? []) } : null; }, cb),
   watchComments: (tid, n, cb) => watch(() => (s.comments[tid] ?? []).slice(-n), cb),
   async createThread(title, body) {
     const t = id(); s.threads.push({ id: t, kind: 'member', title, body, authorId: s.me, createdAt: Date.now(), lastActivityAt: Date.now(), commentCount: 0, reactions: {} }); changed(); return t;
@@ -154,6 +167,12 @@ const backend: Backend = {
     const item = cid ? s.comments[tid].find((c) => c.id === cid)! : s.threads.find((t) => t.id === tid)!;
     const next = { ...item.reactions }; if (emoji) next[s.me] = emoji; else delete next[s.me]; item.reactions = next; changed();
   },
+  watchSessionThread: (sid, cb) => watch(() => s.threads.find((t) => sessionsOf(t).some((x) => x.id === sid))?.id ?? null, cb),
+  watchQuestions: (tid, cb) => watch(() => (s.questions[tid] ?? []).map((q) => ({ ...q })), cb),
+  async addQuestion(tid, text, inGuide) { (s.questions[tid] ??= []).push({ id: id(), text, authorId: s.me, createdAt: Date.now(), guideAt: inGuide ? Date.now() : null }); changed(); },
+  async editQuestion(tid, qid, text) { s.questions[tid].find((q) => q.id === qid)!.text = text; changed(); },
+  async setInGuide(tid, qid, inGuide) { s.questions[tid].find((q) => q.id === qid)!.guideAt = inGuide ? Date.now() : null; changed(); },
+  async deleteQuestion(tid, qid) { s.questions[tid] = s.questions[tid].filter((q) => q.id !== qid); changed(); },
   watchChallenge: (_year, cb) => watch(() => ({ ...s.challenge[s.me] }), cb),
   async setChallengeBook(_year, pid, book) { const mine = (s.challenge[s.me] ??= {}); if (book) mine[pid] = book; else delete mine[pid]; changed(); },
   async findBooks(title) { return LIBRARY.filter((b) => b.cover && plain(b.title).startsWith(plain(title))).slice(0, 6); },

@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { coverUrl, findBooks } from './books';
-import type { Account, Backend, Book, Comment, Profile, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, Comment, Profile, Question, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -131,6 +131,21 @@ const backend: Backend = {
   deleteComment: (id, commentId) => deleteDoc(doc(db, `threads/${id}/comments/${commentId}`)),
   react: (id, commentId, emoji) => updateDoc(doc(db, commentId ? `threads/${id}/comments/${commentId}` : `threads/${id}`),
     { [`reactions.${uid()}`]: emoji ?? deleteField() }),
+
+  watchSessionThread: (id, cb, onError) => onSnapshot(query(collection(db, 'threads'), where('sessionIds', 'array-contains', id), limit(1)),
+    (s) => cb(s.docs[0]?.id ?? null), onError),
+  // "estimate" stands in for a time the server hasn't confirmed yet, so a question just added to the guide doesn't flash in the box.
+  watchQuestions: (id, cb, onError) => onSnapshot(query(collection(db, `threads/${id}/questions`), orderBy('createdAt')),
+    (s) => cb(s.docs.map((d) => {
+      const q = d.data({ serverTimestamps: 'estimate' });
+      return { ...q, id: d.id, createdAt: ms(q.createdAt), guideAt: q.guideAt?.toMillis() ?? null } as Question;
+    })), onError),
+  async addQuestion(id, text, inGuide) {
+    await addDoc(collection(db, `threads/${id}/questions`), { text, authorId: uid(), createdAt: serverTimestamp(), guideAt: inGuide ? serverTimestamp() : null });
+  },
+  editQuestion: (id, questionId, text) => updateDoc(doc(db, `threads/${id}/questions/${questionId}`), { text }),
+  setInGuide: (id, questionId, inGuide) => updateDoc(doc(db, `threads/${id}/questions/${questionId}`), { guideAt: inGuide ? serverTimestamp() : null }),
+  deleteQuestion: (id, questionId) => deleteDoc(doc(db, `threads/${id}/questions/${questionId}`)),
 
   watchChallenge: (year, cb, onError) => onSnapshot(collection(db, `challenges/${uid()}/${year}`),
     (s) => cb(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as Book]))), onError),
