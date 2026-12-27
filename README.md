@@ -70,6 +70,7 @@ visitor. On Windows, run these commands in Git Bash or WSL.
 greads/
 ├── README.md               This file
 ├── SETUP.md                How to put the app online with Firebase
+├── TODO.md                 Planned features, who is on them, and their status
 ├── LICENSE                 MIT License
 ├── index.html              The page the web app loads into
 ├── package.json            Web app dependencies and commands
