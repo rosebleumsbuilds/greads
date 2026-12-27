@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/icon-192.png" alt="GReads app icon" width="96">
+  <img src="src/assets/logo-full.webp" alt="GReads" width="300">
 </p>
 
 # GReads
@@ -113,7 +113,7 @@ greads/
 | `backend/firebase.ts` | The live backend, which talks to Firebase |
 | `backend/demo.ts` | The preview backend, with sample data held in memory |
 | `backend/books.ts` | Finds books and covers in Open Library and Google Books |
-| `assets/` | Scenery, textures, the GReads wordmark, and the 42 characters |
+| `assets/` | Scenery, textures, the GReads logo, and the 42 characters |
 
 ### `functions/`: the server
 
@@ -134,7 +134,7 @@ greads/
 | `tests/backend.test.js` | Tests for the server and the database rules |
 | `tests/fake-google.js` | A stand-in for Google Calendar and Drive, so tests never contact the real ones |
 | `tests/helpers.js` | Shared test helpers |
-| `art/scene.html` | Draws the scenery, wordmark, textures and icons |
+| `art/scene.html` | Draws the scenery and textures |
 | `art/render.mjs` | Saves that artwork as image files (needs Chrome and `playwright-core`) |
 | `art/genres.py` | Sculpts and renders the 42 genre characters (needs `pip install bpy pillow`) |
 | `art/characters.py` | The clay shapes, faces and lighting that `genres.py` builds on |

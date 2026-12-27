@@ -7,7 +7,7 @@ import '@fontsource/patrick-hand/latin-ext-400.css';
 import '@fontsource/londrina-solid/latin-400.css';
 import '@fontsource/sacramento/latin-400.css';
 import './style.css';
-import wordmark from './assets/wordmark.webp';
+import logo from './assets/logo.webp';
 import backend from '#backend';
 import type { Account, Me, Profile, Session } from './backend/types';
 import { Avatar, ClubContext, Problem, forgetAvatar, useLive } from './ui';
@@ -54,7 +54,7 @@ function ClubApp({ me }: { me: Me }) {
   return (
     <ClubContext.Provider value={{ me, isLeader, profiles: profiles.value ?? null, sessions: sessions.value ?? null, byId, error }}>
       <header className="top">
-        <Link to="/" className="logo"><img src={wordmark} alt="GReads" /></Link>
+        <Link to="/" className="logo"><img src={logo} alt="GReads" width={712} height={240} /></Link>
         <nav aria-label="Main">{TABS.map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}</NavLink>)}</nav>
         {isLeader && <NavLink to="/admin" className="desk">Leader{waiting > 0 && <b aria-label={`${waiting} waiting for approval`}>{waiting}</b>}</NavLink>}
         <Link to={`/members/${me.uid}`} aria-label="My profile"><Avatar profile={byId.get(me.uid)} size={36} /></Link>

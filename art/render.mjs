@@ -4,9 +4,9 @@ const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 const p = await b.newPage({ viewport: { width: 1800, height: 1000 } });
 await p.goto(new URL('scene.html', import.meta.url).href);
-await p.evaluate(() => Promise.all([document.fonts.load('40px Yarn', 'GReads'), document.fonts.load('40px Sign', 'CAFE')]));
+await p.evaluate(() => document.fonts.load('40px Sign', 'CAFE').then(() => {}));
 await p.waitForTimeout(300);
-const jobs = [['sky', 1800, .8], ['ground', 1800, .85], ['wordmark', 640, .9], ['felt-tile', 300, .7], ['paper-tile', 300, .7]];
+const jobs = [['sky', 1800, .8], ['ground', 1800, .85], ['felt-tile', 300, .7], ['paper-tile', 300, .7]];
 const save = async (id, width, quality, type, file) => {
   const png = await p.locator(`#${id}`).screenshot({ omitBackground: true, animations: 'disabled' });
   const url = await p.evaluate(async ([src, w, q, t]) => {
@@ -17,5 +17,4 @@ const save = async (id, width, quality, type, file) => {
   writeFileSync(new URL(file, import.meta.url), Buffer.from(url.split(',')[1], 'base64'));
 };
 for (const [id, w, q] of jobs) await save(id, w, q, 'image/webp', `../src/assets/${id}.webp`);
-for (const w of [192, 512]) await save('icon', w, 1, 'image/png', `../public/icon-${w}.png`);
 await b.close();

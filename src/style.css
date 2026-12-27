@@ -60,7 +60,7 @@ dialog::backdrop { background: #0b2630cc; }
 
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 7px max(16px, calc((100vw - 1120px) / 2)) 10px; background: linear-gradient(#83ced1b0, #83ced1b0), var(--felt) var(--aqua); color: var(--navy); box-shadow: 0 3px 8px #0b263066; }
 .top::after { content: ''; position: absolute; inset: auto 0 4px; border-bottom: 2px dashed #fff1cf99; }
-.logo img { height: 50px; width: auto; }
+.top > a { flex: none; } .logo img { display: block; height: 60px; width: auto; }
 .top nav { display: flex; gap: 6px; margin-right: auto; }
 .top nav a, .desk { color: var(--navy); text-decoration: none; min-height: 44px; padding: 0 13px; display: flex; align-items: center; gap: 7px; border-radius: 11px 14px 10px 15px; }
 .top nav a.active, .desk.active { background: var(--wine) var(--felt); color: #fffaf0; outline: 2px dashed #fff1cfb0; outline-offset: -5px; }
@@ -222,7 +222,7 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
 
 .gate { min-height: 100dvh; display: grid; grid-template-columns: 1.2fr 1fr; }
 .gate-art { background: url(./assets/ground.webp) bottom -14px left 62% / auto min(44%, 420px) no-repeat, url(./assets/sky.webp) center / cover; padding: 7vh 24px 45vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-.gate-art h1 img { width: min(520px, 84vw); }
+.gate-art h1 img { display: block; width: auto; height: min(440px, 48vh); }
 .gate-art .marquee { margin: 0; text-transform: uppercase; font-size: clamp(20px, 2.3vw, 30px); text-align: center; rotate: -2deg; }
 .gate-art .marquee span { display: block; }
 .gate-form { width: 100%; max-width: 440px; margin: auto; padding: 36px 20px; }
@@ -235,13 +235,14 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
 .preview-bar label { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-weight: 600; }
 .preview-bar select { color: #15333f; background: #fffaf0; border-color: #15333f; min-height: 44px; padding: 6px 10px; }
 
+@media (min-width: 761px) and (max-width: 980px) { .top nav svg { display: none; } .top nav a { white-space: nowrap; padding: 0 10px; } .top nav { gap: 2px; } }
 @media (max-width: 760px) {
   .chosen { bottom: 84px; }
   main { padding-bottom: 70px; }
   .gate-form { padding-bottom: 36px; }
   .slots { grid-template-columns: repeat(3, 1fr); } .slots strong { font-size: 16px; }
   .top { padding-block: 6px; justify-content: flex-end; }
-  .logo { margin-right: auto; }
+  .logo { margin-right: auto; } .logo img { height: 52px; }
   .top nav { position: fixed; inset: auto 0 0; z-index: 6; margin: 0; background: linear-gradient(#83ced1b0, #83ced1b0), var(--felt) var(--aqua); border-top: 2px dashed #fff1cf99; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); }
   .top nav a { flex: 1; flex-direction: column; gap: 1px; padding: 4px 0; justify-content: center; font-size: 15px; line-height: 1.1; min-height: 52px; }
   .page { padding-top: 24px; }
@@ -249,7 +250,7 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
   .map { height: 46dvh; }
   .gate { grid-template-columns: 1fr; align-content: start; }
   .gate-art { padding: 14px 16px 168px; gap: 0; background-size: auto 190px, cover; }
-  .gate-art h1 img { width: 300px; }
+  .gate-art h1 img { height: 240px; margin-bottom: 8px; }
   .hero-in { flex-direction: column; align-items: stretch; padding-bottom: 186px; }
   .hero-in > a { position: absolute; right: 38px; margin-top: 62px; z-index: 1; }
   .hero-in > a .cover { width: 104px; rotate: 4deg; padding: 14px 8px 0 16px; } .hero-in > a .cover strong { font-size: 14px; } .hero-in > a .cover span { display: none; }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import backend from '#backend';
-import wordmark from '../assets/wordmark.webp';
+import logo from '../assets/logo-full.webp';
 import type { Me } from '../backend/types';
 import { Field, Problem, submit, useAction } from '../ui';
 
@@ -10,7 +10,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   return (
     <div className="gate">
       <div className="gate-art">
-        <h1><img src={wordmark} alt="GReads" /></h1>
+        <h1><img src={logo} alt="GReads" /></h1>
         <p className="marquee"><span>One book a month</span><span>One good cafe</span></p>
       </div>
       <main className="gate-form">{children}</main>

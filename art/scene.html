@@ -1,7 +1,6 @@
 <!doctype html><meta charset="utf-8">
 <!-- Source for the handmade artwork. `node art/render.mjs` turns each <svg id> into a file in src/assets. -->
 <style>
-@font-face{font-family:Yarn;src:url(../node_modules/@fontsource/sacramento/files/sacramento-latin-400-normal.woff2)}
 @font-face{font-family:Sign;src:url(../node_modules/@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2)}
 body{margin:0;background:none}svg{display:block}
 </style>
@@ -58,10 +57,8 @@ body{margin:0;background:none}svg{display:block}
 </defs></svg>
 <svg id="sky" width="1800" height="1000"></svg>
 <svg id="ground" width="1800" height="560"></svg>
-<svg id="wordmark" width="1000" height="400"></svg>
 <svg id="felt-tile" width="300" height="300"></svg>
 <svg id="paper-tile" width="300" height="300"></svg>
-<svg id="icon" width="512" height="512" viewBox="0 0 512 512"></svg>
 <script>
 const put=(id,html)=>{const s=document.getElementById(id);s.innerHTML=html};
 // A folded foil star: ten facets, alternately bright and dark.
@@ -111,13 +108,9 @@ const eye=(x,y,r,dx=0,dy=0)=>`<g filter="url(#cord)"><circle cx="${x}" cy="${y}"
   ${bookHouse}${house}${ghost}${monster}${fox}
   <g filter="url(#wool)"><path d="M-80 508Q140 462 380 496T860 486 1330 496 1880 474V720H-80Z" fill="#fff3e2"/></g>`);
 }
-put('wordmark',`<g filter="url(#cord)"><text x="490" y="240" font-family="Yarn" font-size="290" text-anchor="middle" fill="#782c39" stroke="#782c39" stroke-width="9" stroke-linejoin="round">GReads</text>
-<text x="490" y="240" font-family="Yarn" font-size="290" text-anchor="middle" fill="none" stroke="#f3b9a6" stroke-opacity=".5" stroke-width="3" stroke-dasharray="5 7">GReads</text></g>`);
 // Tiles are neutral greys with transparency, so one texture works over every colour.
 const tile=(f,scale,seed,k)=>`<filter id="t${seed}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="4" seed="${seed}" stitchTiles="stitch" result="n"/>
 <feDiffuseLighting in="n" surfaceScale="${scale}" lighting-color="#fff" result="l"><feDistantLight azimuth="225" elevation="50"/></feDiffuseLighting>
 <feColorMatrix values="0 0 0 0 .05  0 0 0 0 .12  0 0 0 0 .16  ${-k} 0 0 0 ${k*.86}"/></filter><rect width="300" height="300" filter="url(#t${seed})"/>`;
 put('felt-tile',tile('.42 .3',1.9,21,.95));put('paper-tile',tile('.55',1,33,.4));
-put('icon',`<g filter="url(#felt)"><rect x="-40" y="-40" width="592" height="592" fill="#92e8ed"/></g><g filter="url(#glitter)"><circle cx="256" cy="196" r="96" fill="#bb5c40"/></g>${star(92,110,40,8)}${star(420,120,46,-10)}
-<g filter="url(#felt)"><path d="M256 270C206 230 140 220 76 226v170c64-6 130 4 180 40zM256 270c50-40 116-50 180-44v170c-64-6-130 4-180 40z" fill="#bb4a34"/></g><g filter="url(#paper)"><path d="M256 262c-46-34-104-42-160-38v150c56-4 114 4 160 38zM256 262c46-34 104-42 160-38v150c-56-4-114 4-160 38z" fill="#fff8e6"/></g>${stitch('M116 268q66-6 116 28M116 306q66-6 116 28M396 268q-66-6-116 28M396 306q-66-6-116 28','#a99bb5',6)}`);
 </script>
