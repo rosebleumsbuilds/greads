@@ -1,6 +1,8 @@
-"""Sculpts and renders GReads' ten default profile characters as little clay toys.
+"""The clay building blocks for GReads' characters, and the ten original characters made with them.
 
-    pip install bpy pillow && python art/characters.py [numbers...]
+The app now uses the genre characters in genres.py, which imports this file. To see the originals:
+
+    pip install bpy pillow && python art/characters.py [numbers...]   # saves to /tmp/characters
 
 Every figure is built from code: a squashed head, a hair shell whose edge is cut by a
 hairline function, dot eyes low on the face, and a small body holding something bookish.
@@ -9,7 +11,6 @@ import math, os, sys
 import bpy
 from mathutils import Vector, noise
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets', 'characters')
 SIZE, SAMPLES = int(os.environ.get('SIZE', 512)), int(os.environ.get('SAMPLES', 96))
 
 def lin(h):
@@ -276,6 +277,7 @@ def area(loc, power, size, color):
     o.data.energy, o.data.size, o.data.color = power, size, color
     o.rotation_euler = (Vector((0, 0, .9)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
 
+AIM = {}  # optional look-at height per character
 def render(i):
     bpy.ops.wm.read_factory_settings(use_empty=True); mats.clear()
     sc = bpy.context.scene; make, ground, *back = CAST[i]; make()
@@ -287,7 +289,7 @@ def render(i):
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs[0].default_value = (.8, .85, .95, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .38
     bpy.ops.object.camera_add(location=(0, -8.4, 1.75)); cam = bpy.context.object; sc.camera = cam; cam.data.lens = 98 / (back or [1])[0]
-    cam.rotation_euler = (Vector((0, 0, 1.06 + .22 * len(back))) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    cam.rotation_euler = (Vector((0, 0, AIM.get(i, 1.06 + .22 * len(back)))) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     sc.render.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5
     sc.render.resolution_x = sc.render.resolution_y = SIZE
     sc.view_settings.view_transform = 'Standard'
@@ -296,7 +298,3 @@ def render(i):
 
 if __name__ == '__main__':
     for i in [int(a) for a in sys.argv[1:]] or range(len(CAST)): render(i)
-    if not sys.argv[1:]:
-        from PIL import Image
-        os.makedirs(OUT, exist_ok=True)
-        for i in range(len(CAST)): Image.open(f'/tmp/characters/{i}.png').convert('RGB').resize((320, 320), Image.LANCZOS).save(f'{OUT}/{i}.webp', quality=86)

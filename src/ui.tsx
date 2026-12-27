@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { CAST } from './characters';
 import backend, { errorText } from '#backend';
 import type { Me, Profile, Session } from './backend/types';
 
@@ -77,10 +78,6 @@ export function Cover({ title, author, size = 'm' }: { title: string; author?: s
     </div>
   );
 }
-
-/** The ten clay characters made by art/characters.py. Anyone without a photo gets one of them. */
-export const CAST = Object.values(import.meta.glob<string>('./assets/characters/*.webp', { eager: true, import: 'default', query: '?url' }));
-export const CAST_NAMES = ['Reader in a red hood', 'Kid with a flick of hair', 'Reader in a flower crown', 'Grandmother with tea', 'Reader with headphones', 'Reader in an aqua headscarf', 'Seed sprite', 'Bear in a bobble hat', 'Ghost with a star', 'Kid in a frog hat'];
 
 const avatars = new Map<string, Promise<string | null>>();
 const avatarListeners = new Set<() => void>();

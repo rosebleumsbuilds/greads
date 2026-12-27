@@ -11,12 +11,12 @@ installed on a phone like an app.
 It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
 
 <p align="center">
-  <img src="src/assets/characters/0.webp" alt="Reader in a red hood" width="110">
-  <img src="src/assets/characters/2.webp" alt="Reader in a flower crown" width="110">
-  <img src="src/assets/characters/3.webp" alt="Grandmother with tea" width="110">
-  <img src="src/assets/characters/7.webp" alt="Bear in a bobble hat" width="110">
-  <img src="src/assets/characters/8.webp" alt="Ghost with a book" width="110">
-  <img src="src/assets/characters/9.webp" alt="Kid in a frog hat" width="110">
+  <img src="src/assets/characters/fantasy-girl.webp" alt="Elf" width="110">
+  <img src="src/assets/characters/scifi-alien.webp" alt="Alien" width="110">
+  <img src="src/assets/characters/mystery-guy.webp" alt="Detective" width="110">
+  <img src="src/assets/characters/classics-rabbit.webp" alt="White rabbit" width="110">
+  <img src="src/assets/characters/romance-girl.webp" alt="Sweetheart" width="110">
+  <img src="src/assets/characters/literary-cat.webp" alt="Bookish cat" width="110">
 </p>
 
 ## Features
@@ -33,8 +33,8 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
   Drive. Members can't change or delete photos. Leaders can remove them.
 - **Discussions.** Each book gets its own thread automatically, and members can start others. Members can
   comment, and react to posts and comments with emoji.
-- **Member profiles.** A bio, favorite genre, top three books, and either a photo or one of ten clay
-  characters. Only approved members can see them.
+- **Member profiles.** A bio, favorite genre, top three books, and either a photo or one of 42 clay
+  characters: a girl, a guy and a creature for each of 14 genres. Only approved members can see them.
 - **2027 reading challenge.** Twelve prompts, each with guide questions and suggested books. Members fill
   a slot with a club book or their own, and only they can see their challenge.
 - **Leader's desk.** Leaders approve or remove members, name other leaders, and connect Google.
@@ -99,6 +99,7 @@ greads/
 | `ui.tsx` | Shared pieces: avatars, book covers, form fields, dates, photo shrinking |
 | `style.css` | All the styling, including dark mode |
 | `challenge.ts` | The reading challenge's year, prompts, guide questions and suggested books |
+| `characters.ts` | The 42 profile characters, with their names and genres |
 | `maps.ts` | Loads Google Maps and draws the pins |
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
 | `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
@@ -112,7 +113,7 @@ greads/
 | `backend/firebase.ts` | The live backend, which talks to Firebase |
 | `backend/demo.ts` | The preview backend, with sample data held in memory |
 | `backend/books.ts` | Finds books and covers in Open Library and Google Books |
-| `assets/` | Scenery, textures, the GReads wordmark, and the ten characters |
+| `assets/` | Scenery, textures, the GReads wordmark, and the 42 characters |
 
 ### `functions/`: the server
 
@@ -135,7 +136,9 @@ greads/
 | `tests/helpers.js` | Shared test helpers |
 | `art/scene.html` | Draws the scenery, wordmark, textures and icons |
 | `art/render.mjs` | Saves that artwork as image files (needs Chrome and `playwright-core`) |
-| `art/characters.py` | Sculpts and renders the ten characters (needs `pip install bpy pillow`) |
+| `art/genres.py` | Sculpts and renders the 42 genre characters (needs `pip install bpy pillow`) |
+| `art/characters.py` | The clay shapes, faces and lighting that `genres.py` builds on |
+| `art/chewy.ttf` | The font on the POW! character |
 
 ## Commands
 

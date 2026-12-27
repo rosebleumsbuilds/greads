@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Profile } from '../backend/types';
-import { Avatar, CAST, CAST_NAMES, Cover, Empty, Field, Loading, Problem, forgetAvatar, submit, toJpeg, useAction, useClub } from '../ui';
+import { CHARACTERS } from '../characters';
+import { Avatar, Cover, Empty, Field, Loading, Problem, forgetAvatar, submit, toJpeg, useAction, useClub } from '../ui';
 
 export function Members() {
   const { profiles, me } = useClub();
@@ -50,8 +51,13 @@ function ProfileForm({ p }: { p: Profile }) {
   const nav = useNavigate();
   const [f, setF] = useState({ displayName: p.displayName, bio: p.bio, genre: p.genre, books: [0, 1, 2].map((i) => p.topBooks[i] ?? '') });
   const { busy, error, run, setError } = useAction();
-  const [picked, setPicked] = useState(-1);
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+  const characters = useRef<HTMLElement>(null);
   const photo = (jpeg: string | null) => run(async () => { await backend.setAvatar(jpeg); forgetAvatar(p.uid); });
+  const pick = (c: { id: string; name: string; src: string }) => run(async () => {
+    const img = new Image(); img.src = c.src; await img.decode();
+    await backend.setAvatar(await toJpeg(img, 320, 190000, true)); forgetAvatar(p.uid); setPicked(c);
+  });
   return (
     <form className="page narrow" onSubmit={submit(() => run(async () => {
       await backend.saveProfile({ displayName: f.displayName.trim(), bio: f.bio.trim(), genre: f.genre.trim(), topBooks: f.books.map((b) => b.trim()).filter(Boolean) });
@@ -63,13 +69,10 @@ function ProfileForm({ p }: { p: Profile }) {
         <label className="button outline">Change photo<input className="sr" type="file" accept="image/*" onChange={async (e) => {
           const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
           let jpeg: string; try { jpeg = await toJpeg(file, 400, 190000, true); } catch { return setError('That photo couldn’t be read. Try a JPEG or PNG.'); }
-          if (await photo(jpeg)) setPicked(-1);
+          if (await photo(jpeg)) setPicked(null);
         }} /></label>
-        <button type="button" className="quiet" onClick={async () => { if (await photo(null)) setPicked(-1); }}>Remove photo</button></div></div>
-      <fieldset><legend>Or pick a character</legend><div className="cast">{CAST.map((src, i) => (
-        <button key={src} type="button" aria-label={CAST_NAMES[i]} aria-pressed={picked === i} onClick={async (e) => {
-          if (await photo(await toJpeg(e.currentTarget.querySelector('img')!, 320, 190000, true))) setPicked(i);
-        }}><img src={src} alt="" width={320} height={320} /></button>))}</div></fieldset>
+        <button type="button" className="outline" onClick={() => { characters.current?.scrollIntoView(); characters.current?.focus({ preventScroll: true }); }}>Choose a character</button>
+        <button type="button" className="quiet" onClick={async () => { if (await photo(null)) setPicked(null); }}>Remove photo</button></div></div>
       <Field label="Name"><input required maxLength={60} pattern=".*\S.*" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
       <Field label="Short intro" hint={`${600 - f.bio.length} characters left`}><textarea rows={4} maxLength={600} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></Field>
       <Field label="Favorite genre"><input maxLength={60} list="genres" value={f.genre} onChange={(e) => setF({ ...f, genre: e.target.value })} /></Field>
@@ -77,6 +80,14 @@ function ProfileForm({ p }: { p: Profile }) {
       <fieldset><legend>Top 3 books</legend>{f.books.map((b, i) => <input key={i} aria-label={`Book ${i + 1}`} maxLength={150} value={b} onChange={(e) => setF({ ...f, books: f.books.map((x, k) => (k === i ? e.target.value : x)) })} />)}</fieldset>
       <Problem>{error}</Problem>
       <div className="row"><button disabled={busy}>Save profile</button><button type="button" className="quiet" onClick={() => nav(-1)}>Cancel</button></div>
+      <section className="characters" ref={characters} tabIndex={-1} aria-labelledby="characters">
+        <h2 id="characters">Choose a character</h2>
+        <p className="muted">Tap one to make it your profile picture. It saves right away.</p>
+        <div className="genres">{CHARACTERS.map(({ genre, list }) => (
+          <fieldset key={genre}><legend>{genre}</legend><div className="cast">{list.map((c) => (
+            <button key={c.id} type="button" aria-pressed={picked?.id === c.id} onClick={() => pick(c)}><img src={c.src} alt="" width={320} height={320} loading="lazy" /><span>{c.name}</span></button>))}</div></fieldset>))}</div>
+        <p className="chosen" role="status">{error || (picked && `Your picture is now the ${picked.name}.`)}</p>
+      </section>
     </form>
   );
 }
