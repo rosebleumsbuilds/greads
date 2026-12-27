@@ -1,6 +1,6 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
 import { PROMPTS } from '../challenge';
-import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, Photo, Profile, Session, SessionSync, Thread } from './types';
+import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Session, SessionSync, Suggestion, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -24,11 +24,11 @@ const s = {
     { uid: 'paperback_pia', username: 'paperback_pia', displayName: 'Pia Cruz', bio: 'I will lend you anything except my copy of Rebecca.', genre: 'Mystery', topBooks: ['Rebecca', 'And Then There Were None', 'The Secret History'] },
   ] as Profile[],
   sessions: [
-    ['s1', 'Tomorrow, and Tomorrow, and Tomorrow', 'Gabrielle Zevin', 'Theo', 16, 'Lantern Coffee', 14.5636, 121.0297, 'Read up to the end. Bring one game you loved as a kid.'],
-    ['s2', 'Piranesi', 'Susanna Clarke', 'Mika', -13, 'Second Shelf Cafe', 14.5531, 121.0506, 'Mika brought a hand-drawn map of the House.'],
-    ['s3', 'Pachinko', 'Min Jin Lee', 'Jo', -41, 'Corner Table', 14.5764, 121.0341, 'Our longest session yet. Nobody agreed about Hansu.'],
-    ['s4', 'Rebecca', 'Daphne du Maurier', 'Pia', -76, 'Second Shelf Cafe', 14.5531, 121.0506, 'Everyone wore black.'],
-    ['s5', 'Kindred', 'Octavia E. Butler', 'Theo', -104, 'Kettle & Spine', 14.5842, 121.0563, 'A quiet, serious one.'],
+    ['s1', 'Tomorrow, and Tomorrow, and Tomorrow', 'Gabrielle Zevin', 'Theo Lim', 16, 'Lantern Coffee', 14.5636, 121.0297, 'Read up to the end. Bring one game you loved as a kid.'],
+    ['s2', 'Piranesi', 'Susanna Clarke', 'Mika Tan', -13, 'Second Shelf Cafe', 14.5531, 121.0506, 'Mika brought a hand-drawn map of the House.'],
+    ['s3', 'Pachinko', 'Min Jin Lee', 'Jo Alvarez', -41, 'Corner Table', 14.5764, 121.0341, 'Our longest session yet. Nobody agreed about Hansu.'],
+    ['s4', 'Rebecca', 'Daphne du Maurier', 'Pia Cruz', -76, 'Second Shelf Cafe', 14.5531, 121.0506, 'Everyone wore black.'],
+    ['s5', 'Kindred', 'Octavia E. Butler', 'Theo Lim', -104, 'Kettle & Spine', 14.5842, 121.0563, 'A quiet, serious one.'],
   ].map(([sid, book, author, selectedBy, days, venue, lat, lng, details]) => ({
     id: sid, book, author, selectedBy, startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', lat, lng, details,
   })) as Session[],
@@ -38,6 +38,8 @@ const s = {
   avatars: {} as Record<string, string>,
   photos: {} as Record<string, (Photo & { jpeg: string })[]>,
   calendar: { connected: true, photos: true, error: null } as CalendarSettings,
+  suggestions: [] as Suggestion[],
+  nextBook: { pickerId: null, pick: null } as NextBook,
   sync: { s1: { calendar: 'sent', invited: 5 } } as Record<string, SessionSync>,
 };
 for (const x of s.sessions) {
@@ -82,6 +84,12 @@ const LIBRARY: Book[] = [...PROMPTS.flatMap((p) => p.books),
   ...['5iH7zwEACAAJ', 'IB0UbBGiSdsC'].map((c) => ({ title: 'Rebecca', author: 'Daphne du Maurier', year: 1938, cover: `gb:${c}` })),
   ...['89-2ZXYsuAQC', 'nvE5PgAACAAJ'].map((c) => ({ title: 'Kindred', author: 'Octavia E. Butler', year: 1979, cover: `gb:${c}` }))];
 s.challenge = { rose: { creativity: suggested('Bird by Bird'), feelings: suggested('Crying in H Mart'), future: suggested('Station Eleven') }, mika: { humanity: suggested('The House in the Cerulean Sea') } };
+s.suggestions = ([
+  ['Before the Coffee Gets Cold', 'jo.reads', 'Short, and we could hold the session in an actual cafe.', ['jo.reads', 'mika', 'paperback_pia']],
+  ['Mexican Gothic', 'paperback_pia', 'If you liked Rebecca, trust me.', ['paperback_pia', 'theo']],
+  ['Klara and the Sun', 'theo', '', ['theo']],
+] as [string, string, string, string[]][]).map(([title, suggestedBy, note, votes], i) =>
+  ({ ...suggested(title), id: `n${i}`, suggestedBy, note, createdAt: Date.now() - (9 - i) * DAY, votes: Object.fromEntries(votes.map((v) => [v, true as const])) }));
 const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const listeners = new Set<() => void>();
@@ -123,6 +131,9 @@ const backend: Backend = {
     s.sessions = [...s.sessions.filter((x) => x.id !== sid), saved];
     if (!s.threads.some((t) => t.kind === 'book' && t.title === e.book)) s.threads.push({ id: `t-${saved.id}-${id()}`, kind: 'book', title: e.book, bookAuthor: e.author, body: '', authorId: null, createdAt: Date.now(), lastActivityAt: Date.now(), commentCount: 0, reactions: {} });
     s.sync[saved.id] = e.endsAt < Date.now() ? { calendar: 'past' } : { calendar: 'sent', invited: active().length };
+    if (!sid && s.nextBook.pick && plain(s.nextBook.pick.title) === plain(e.book)) {
+      s.suggestions = s.suggestions.filter((x) => x.id !== s.nextBook.pick!.id); s.nextBook = { pickerId: null, pick: null };
+    }
     changed(); return saved.id;
   },
   async deleteSession(sid) { s.sessions = s.sessions.filter((x) => x.id !== sid); changed(); },
@@ -147,6 +158,18 @@ const backend: Backend = {
   async setChallengeBook(_year, pid, book) { const mine = (s.challenge[s.me] ??= {}); if (book) mine[pid] = book; else delete mine[pid]; changed(); },
   async findBooks(title) { return LIBRARY.filter((b) => b.cover && plain(b.title).startsWith(plain(title))).slice(0, 6); },
   coverUrl: (c) => `./covers/${c.replace(':', '-')}.jpg`,
+  watchSuggestions: (cb) => watch(() => s.suggestions.map((x) => ({ ...x })), cb),
+  async suggestBook(book, note) { s.suggestions.push({ ...book, note, id: id(), suggestedBy: s.me, createdAt: Date.now(), votes: { [s.me]: true } }); changed(); },
+  async deleteSuggestion(sid) { s.suggestions = s.suggestions.filter((x) => x.id !== sid); changed(); },
+  async vote(sid, on) {
+    const x = s.suggestions.find((y) => y.id === sid)!; const votes = { ...x.votes }; if (on) votes[s.me] = true; else delete votes[s.me]; x.votes = votes; changed();
+  },
+  watchNextBook: (cb) => watch(() => ({ ...s.nextBook }), cb),
+  async drawPicker(uids) { s.nextBook = { pickerId: uids[Math.floor(Math.random() * uids.length)], pick: null }; changed(); },
+  async pickNextBook(sid) {
+    const { id: pid, title, author, year, cover } = s.suggestions.find((x) => x.id === sid)!;
+    s.nextBook = { ...s.nextBook, pick: { id: pid, title, author, year, cover } }; changed();
+  },
   watchAccounts: (cb) => watch(() => s.accounts.map((a) => ({ ...a })), cb),
   async review(uid, action) {
     const a = find(uid)!;

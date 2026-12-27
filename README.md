@@ -25,6 +25,8 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
   They verify their email, then wait for a leader to approve them.
 - **Sessions and calendar invites.** A leader adds the book, date, venue and details. Every approved
   member gets a Google Calendar invite, which updates or cancels when the session does.
+- **Next book.** Members suggest books and vote for the ones they'd read. The leader draws a member at
+  random, and that member sees the votes and makes the final choice.
 - **Session map.** Google Maps pins show where the club has met. A pin opens the month, book, date,
   venue and photos.
 - **Session photos.** Members add photos through the app, and they are stored in the leader's Google
@@ -101,6 +103,7 @@ greads/
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
 | `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
 | `pages/Challenge.tsx` | The challenge on the home page, and a page for each prompt |
+| `pages/NextBook.tsx` | Book suggestions, votes, and the randomizer that draws who chooses |
 | `pages/MapPage.tsx` | The session map, and the cafe search used when adding a session |
 | `pages/Talk.tsx` | Discussion threads, comments and reactions |
 | `pages/Members.tsx` | Member list, profiles and profile editing |
@@ -115,7 +118,7 @@ greads/
 
 | File | What it does |
 | --- | --- |
-| `index.js` | Registration, approvals, username sign-in, invites, photos and book threads |
+| `index.js` | Registration, approvals, username sign-in, invites, photos, the next book draw and book threads |
 | `calendar.js` | Connects the leader's Google account, and creates and updates calendar events |
 | `drive.js` | Saves, reads and removes session photos in the leader's Google Drive |
 | `region.js` | The Google Cloud location the server and database use |
@@ -174,7 +177,7 @@ If you find a security problem, please don't post the details in a public issue.
 
 ## Privacy
 
-- Profiles, sessions, photos and discussions are visible only to approved members.
+- Profiles, sessions, photos, discussions, book suggestions and votes are visible only to approved members.
 - Members' email addresses are visible only to leaders, and calendar invites hide the guest list.
 - Firebase Authentication handles passwords. The app's database never stores them.
 - The app can reach only the calendar and Drive files it creates in the leader's Google account.

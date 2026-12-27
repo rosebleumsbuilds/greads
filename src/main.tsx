@@ -15,6 +15,7 @@ import { FinishLink, SignIn, Waiting } from './pages/SignIn';
 import { SessionForm, forgetPhotos, SessionPage, Sessions } from './pages/Sessions';
 import { PromptPage } from './pages/Challenge';
 import { MapPage } from './pages/MapPage';
+import { NextBookPage } from './pages/NextBook';
 import { Talk, ThreadPage } from './pages/Talk';
 import { EditProfile, MemberPage, Members } from './pages/Members';
 import { Admin } from './pages/Admin';
@@ -32,6 +33,7 @@ function App() {
 
 const TABS: [string, string, string][] = [
   ['/', 'Sessions', 'M4 5h16v15H4zM4 10h16M8 2v5M16 2v5'],
+  ['/next', 'Next book', 'M6 3h12v18l-6-5-6 5zM9 9l2 2 4-4'],
   ['/map', 'Map', 'M12 22s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12zM12 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6'],
   ['/talk', 'Talk', 'M4 4h16v12H11l-5 5v-5H4z'],
   ['/members', 'Members', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21c0-5 3-7 7-7s7 2 7 7M16 3.5a4 4 0 0 1 0 7M18 14c3 1 4 3 4 7'],
@@ -64,6 +66,7 @@ function ClubApp({ me }: { me: Me }) {
           <Route path="/sessions/:id" element={<SessionPage />} />
           {isLeader && <><Route path="/sessions/new" element={<SessionForm />} /><Route path="/sessions/:id/edit" element={<SessionForm />} /><Route path="/admin" element={<Admin accounts={accounts.value} error={accounts.error} />} /></>}
           <Route path="/challenge/:id" element={<PromptPage />} />
+          <Route path="/next" element={<NextBookPage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/talk" element={<Talk />} />
           <Route path="/talk/:id" element={<ThreadPage />} />

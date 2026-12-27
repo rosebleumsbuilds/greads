@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -346,6 +346,48 @@ export const deletePhoto = onCall(photoOptions, async ({ data, auth }) => {
   return { ok: true };
 });
 
+// ---------------------------------------------------------------- next book
+
+const nextBook = () => db.doc('settings/nextBook');
+
+/** Draws on the server, so nobody can nudge the result. Clears whatever the last person chose. */
+export const drawPicker = onCall(async ({ data, auth }) => {
+  await requireLeader(auth);
+  const uids = Array.isArray(data?.uids) ? [...new Set(data.uids)] : [];
+  if (!uids.length || uids.length > 300 || !uids.every((u) => typeof u === 'string' && /^[\w-]{1,128}$/.test(u))) fail('invalid-argument', 'Choose who is in the draw.');
+  const accounts = await db.getAll(...uids.map(user));
+  const inDraw = accounts.filter((a) => a.data()?.status === 'approved');
+  if (!inDraw.length) fail('failed-precondition', 'Nobody in the draw is a member any more.');
+  await nextBook().set({ pickerId: inDraw[randomInt(inDraw.length)].id, pick: null, drawnAt: FieldValue.serverTimestamp() });
+  return { ok: true };
+});
+
+/** The member who was drawn has the final say. They can change their mind until the session is added. */
+export const pickNextBook = onCall(async ({ data, auth }) => {
+  await requireMember(auth);
+  const id = data?.id;
+  if (typeof id !== 'string' || !/^[\w-]{1,128}$/.test(id)) fail('invalid-argument', 'Unknown book.');
+  await db.runTransaction(async (tx) => {
+    const [round, suggestion] = await Promise.all([tx.get(nextBook()), tx.get(db.doc(`suggestions/${id}`))]);
+    if (round.data()?.pickerId !== auth.uid) fail('permission-denied', 'Only the member who was drawn can choose.');
+    if (!suggestion.exists) fail('not-found', 'That suggestion was removed. Choose another.');
+    const { title, author, year, cover } = suggestion.data();
+    tx.update(round.ref, { pick: { id, title, author, year, cover } });
+  });
+  return { ok: true };
+});
+
+/** Once the chosen book has a session, it leaves the list and the next draw can start. */
+async function finishRound(session) {
+  await db.runTransaction(async (tx) => {
+    const { pick } = (await tx.get(nextBook())).data() ?? {};
+    // Compares titles only, because a session can be saved without its author.
+    if (!pick || bookKey({ book: pick.title, author: '' }) !== bookKey({ book: session.book, author: '' })) return;
+    tx.set(nextBook(), { pickerId: null, pick: null });
+    tx.delete(db.doc(`suggestions/${pick.id}`));
+  });
+}
+
 // ----------------------------------------------------- sessions and threads
 
 const bookKey = (s) => `${s.book}|${s.author}`.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}|]+/gu, '');
@@ -382,6 +424,7 @@ export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', s
   // Events can arrive late or out of order, so work from the session as it is now.
   const session = (await db.doc(`sessions/${id}`).get()).data();
   if (session) {
+    if (!event.data.before.exists) await finishRound(session);
     await syncBookThread(id, session);
     await syncInvites(id);
     return;

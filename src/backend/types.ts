@@ -31,6 +31,10 @@ export interface CalendarSettings { connected: boolean; photos: boolean; error: 
 export interface Book { title: string; author: string; year: number | null; cover: string | null }
 /** A member's reading challenge, by prompt id. */
 export type ChallengeBooks = Record<string, Book>;
+/** A book put forward for the next read. `votes` holds the uid of everyone who would read it. */
+export interface Suggestion extends Book { id: string; note: string; suggestedBy: string; createdAt: number; votes: Record<string, true> }
+/** Who was drawn to choose the next book, and what they chose. */
+export interface NextBook { pickerId: string | null; pick: (Book & { id: string }) | null }
 export type ReviewAction = 'approve' | 'reject' | 'makeLeader' | 'makeMember';
 
 type Stop = () => void;
@@ -81,6 +85,17 @@ export interface Backend {
   setChallengeBook(year: number, promptId: string, book: Book | null): Promise<void>;
   findBooks(title: string, author: string): Promise<Book[]>;
   coverUrl(cover: string): string;
+
+  watchSuggestions(cb: (s: Suggestion[]) => void, onError: OnError): Stop;
+  /** Adds a book along with your own vote for it. */
+  suggestBook(book: Book, note: string): Promise<void>;
+  deleteSuggestion(id: string): Promise<void>;
+  vote(suggestionId: string, on: boolean): Promise<void>;
+  watchNextBook(cb: (n: NextBook) => void, onError: OnError): Stop;
+  /** Leaders only. Draws one of these members at random and clears any earlier choice. */
+  drawPicker(uids: string[]): Promise<void>;
+  /** Only for the member who was drawn. */
+  pickNextBook(suggestionId: string): Promise<void>;
 
   watchAccounts(cb: (a: Account[]) => void, onError: OnError): Stop;
   review(uid: string, action: ReviewAction): Promise<void>;

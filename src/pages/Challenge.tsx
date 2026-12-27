@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Book, ChallengeBooks } from '../backend/types';
@@ -6,10 +6,10 @@ import { PROMPTS, YEAR } from '../challenge';
 import { Confirm, Cover, Empty, Field, Loading, Problem, monthOf, submit, useAction, useClub, useLive } from '../ui';
 
 const useMyBooks = () => useLive<ChallengeBooks>((cb, err) => backend.watchChallenge(YEAR, cb, err), []);
-const credit = (b: Book) => [b.author, b.year && `(${b.year})`].filter(Boolean).join(' ');
+export const credit = (b: Book) => [b.author, b.year && `(${b.year})`].filter(Boolean).join(' ');
 
 /** The real cover, or a felt one when there isn't any. `look` searches for a missing cover. */
-function BookCover({ book, look = false }: { book: Book; look?: boolean }) {
+export function BookCover({ book, look = false }: { book: Book; look?: boolean }) {
   const [cover, setCover] = useState(book.cover);
   const [broken, setBroken] = useState(false);
   useEffect(() => {
@@ -21,7 +21,7 @@ function BookCover({ book, look = false }: { book: Book; look?: boolean }) {
   return cover && !broken ? <img className="jacket" src={backend.coverUrl(cover)} alt="" loading="lazy" onError={() => setBroken(true)} /> : <Cover title={book.title} author={book.author} />;
 }
 
-const Credit = () => <small className="credit">Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a></small>;
+export const Credit = () => <small className="credit">Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a></small>;
 
 /** The poster on the home page: twelve slots, each opening its prompt. */
 export function Challenge() {
@@ -47,6 +47,7 @@ export function Challenge() {
 
 export function PromptPage() {
   const { id = '' } = useParams();
+  const nav = useNavigate();
   const { value, error } = useMyBooks();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Book | null>(null);
@@ -54,6 +55,12 @@ export function PromptPage() {
   const p = PROMPTS.find((x) => x.id === id);
   if (!p) return <div className="page"><Empty title="This prompt isn’t here"><Link to="/">Back to the challenge</Link></Empty></div>;
   const mine = value?.[id];
+  const close = () => { setEditing(false); setDraft(null); };
+  const add = async (b: Book) => {
+    await backend.setChallengeBook(YEAR, id, b);
+    close(); nav('/');
+    setTimeout(() => document.getElementById('challenge')?.scrollIntoView({ block: 'start' }), 50);
+  };
   const use = (b: Book) => {
     setDraft(b); setEditing(true);
     slot.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -72,7 +79,7 @@ export function PromptPage() {
           <div className="book-head"><div className="slot"><BookCover book={mine} /></div><div><h3>{mine.title}</h3><p>{credit(mine)}</p>
             <div className="row"><button type="button" onClick={() => { setDraft(null); setEditing(true); }}>Change book</button>
               <Confirm label="Take it out" question={`Take ${mine.title} out of this slot?`} yes="Take it out" onYes={() => backend.setChallengeBook(YEAR, id, null)} /></div></div></div>
-        ) : <BookForm key={draft?.title ?? 'blank'} start={draft} promptId={id} onDone={() => { setEditing(false); setDraft(null); }} canCancel={editing} />}
+        ) : <BookForm key={draft?.title ?? 'blank'} start={draft} clubBooks save="Add to my challenge" onSave={add} onCancel={editing ? close : undefined} />}
       </section>
       <h2>Books that fit</h2>
       <p className="muted">Read one of these? Tap it to put it in your slot.</p>
@@ -83,9 +90,9 @@ export function PromptPage() {
   );
 }
 
-function BookForm({ start, promptId, onDone, canCancel }: { start: Book | null; promptId: string; onDone: () => void; canCancel: boolean }) {
+/** Title, author and a choice of covers. `clubBooks` also offers the club's past reads, and `children` adds more fields. */
+export function BookForm({ start, clubBooks = false, save, onSave, onCancel, children }: { start: Book | null; clubBooks?: boolean; save: string; onSave: (b: Book) => Promise<unknown>; onCancel?: () => void; children?: ReactNode }) {
   const { sessions } = useClub();
-  const nav = useNavigate();
   const [title, setTitle] = useState(start?.title ?? '');
   const [author, setAuthor] = useState(start?.author ?? '');
   const [matches, setMatches] = useState<Book[] | null>(null);
@@ -106,16 +113,11 @@ function BookForm({ start, promptId, onDone, canCancel }: { start: Book | null; 
     return () => { live = false; clearTimeout(wait); };
   }, [t, a, start]);
 
-  const club = sessions?.filter((s, i) => sessions.findIndex((x) => x.book === s.book) === i) ?? [];
+  const club = (clubBooks && sessions?.filter((s, i) => sessions.findIndex((x) => x.book === s.book) === i)) || [];
   const chosen = matches?.[pick];
   const year = chosen?.year ?? matches?.[0]?.year ?? null;
-  const save = () => run(async () => {
-    await backend.setChallengeBook(YEAR, promptId, { title: t, author: a, year, cover: chosen?.cover ?? null });
-    onDone(); nav('/');
-    setTimeout(() => document.getElementById('challenge')?.scrollIntoView({ block: 'start' }), 50);
-  });
   return (
-    <form onSubmit={submit(save)}>
+    <form onSubmit={submit(() => run(() => onSave({ title: t, author: a, year, cover: chosen?.cover ?? null })))}>
       {club.length > 0 && <Field label="A book of the month">
         <select value={club.find((s) => s.book === title && s.author === author)?.id ?? ''} onChange={(e) => { const s = club.find((x) => x.id === e.target.value); setTitle(s?.book ?? ''); setAuthor(s?.author ?? ''); }}>
           <option value="">Not a club book</option>{club.map((s) => <option key={s.id} value={s.id}>{s.book}, {monthOf(s)}</option>)}</select></Field>}
@@ -123,12 +125,13 @@ function BookForm({ start, promptId, onDone, canCancel }: { start: Book | null; 
       <Field label="Author"><input required maxLength={200} pattern=".*\S.*" value={author} onChange={(e) => setAuthor(e.target.value)} /></Field>
       {t && a && <fieldset><legend>Cover</legend>
         {!matches ? <p className="muted" role="status">Looking for the cover…</p> : <>
-          <p className="muted" role="status">{failed ? 'The cover search isn’t answering, so we made you one.' : matches.length ? 'Tap the one you read.' : 'No cover found, so we made you one. Check the spelling to search again.'}</p>
+          <p className="muted" role="status">{failed ? 'The cover search isn’t answering, so we made you one.' : matches.length ? clubBooks ? 'Tap the one you read.' : 'Tap the one you mean.' : 'No cover found, so we made you one. Check the spelling to search again.'}</p>
           <div className="jackets">{matches.map((b, i) => <button key={b.cover} type="button" aria-pressed={pick === i} aria-label={`Cover ${i + 1}: ${b.title}, ${credit(b)}`} onClick={() => setPick(i)}><BookCover book={b} /></button>)}
             <button type="button" aria-pressed={pick === -1 || !matches.length} aria-label="Felt cover" onClick={() => setPick(-1)}><Cover title={t} author={a} /></button></div></>}
       </fieldset>}
+      {children}
       <Problem>{error}</Problem>
-      <div className="row"><button disabled={busy || !!(t && a && !matches)}>Add to my challenge</button>{canCancel && <button type="button" className="quiet" onClick={onDone}>Cancel</button>}</div>
+      <div className="row"><button disabled={busy || !!(t && a && !matches)}>{save}</button>{onCancel && <button type="button" className="quiet" onClick={onCancel}>Cancel</button>}</div>
     </form>
   );
 }

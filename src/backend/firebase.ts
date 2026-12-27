@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { coverUrl, findBooks } from './books';
-import type { Account, Backend, Book, Comment, Profile, Session, SessionEdit, SessionSync, Thread } from './types';
+import type { Account, Backend, Book, Comment, Profile, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -139,6 +139,18 @@ const backend: Backend = {
     await (book ? setDoc(ref, { title: book.title, author: book.author, year: book.year, cover: book.cover }) : deleteDoc(ref));
   },
   findBooks, coverUrl,
+
+  watchSuggestions: (cb, onError) => onSnapshot(query(collection(db, 'suggestions'), orderBy('createdAt')),
+    (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id, createdAt: ms(d.data().createdAt) }) as Suggestion)), onError),
+  async suggestBook({ title, author, year, cover }, note) {
+    await addDoc(collection(db, 'suggestions'), { title, author, year, cover, note, suggestedBy: uid(), createdAt: serverTimestamp(), votes: { [uid()]: true } });
+  },
+  deleteSuggestion: (id) => deleteDoc(doc(db, 'suggestions', id)),
+  vote: (id, on) => updateDoc(doc(db, 'suggestions', id), { [`votes.${uid()}`]: on ? true : deleteField() }),
+  watchNextBook: (cb, onError) => onSnapshot(doc(db, 'settings', 'nextBook'),
+    (d) => cb({ pickerId: d.data()?.pickerId ?? null, pick: d.data()?.pick ?? null }), onError),
+  async drawPicker(uids) { await call('drawPicker', { uids }); },
+  async pickNextBook(id) { await call('pickNextBook', { id }); },
 
   watchAccounts: (cb, onError) => onSnapshot(collection(db, 'users'),
     (s) => cb(s.docs.map((d) => ({ ...d.data(), uid: d.id }) as Account)), onError),

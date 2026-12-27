@@ -258,3 +258,62 @@ test('a lost Google connection is reported to the leader', async () => {
   assert.equal(settings.connected, false);
   assert.match(settings.error, /Connect it again/);
 });
+
+const suggestion = (uid, over = {}) => ({
+  title: 'Mexican Gothic', author: 'Silvia Moreno-Garcia', year: 2020, cover: null, note: 'Spooky', suggestedBy: uid,
+  createdAt: serverTimestamp(), votes: { [uid]: true }, ...over,
+});
+const round = async (v) => (await getDoc(doc(v.db, 'settings', 'nextBook'))).data();
+
+test('members suggest books and vote once each, only as themselves', async () => {
+  const list = collection(ana.db, 'suggestions');
+  await denied(addDoc(list, suggestion(leader.uid)));
+  await denied(addDoc(list, suggestion(ana.uid, { votes: { [ana.uid]: true, [leader.uid]: true } })));
+  await denied(addDoc(list, suggestion(ana.uid, { title: '' })));
+  await denied(addDoc(list, suggestion(ana.uid, { cover: 'https://example.com/x.jpg' })));
+  await denied(addDoc(collection(outsider.db, 'suggestions'), suggestion(outsider.uid)));
+  await denied(getDocs(collection(outsider.db, 'suggestions')));
+
+  await setDoc(doc(list, 'gothic'), suggestion(ana.uid));
+  await setDoc(doc(leader.db, 'suggestions', 'ove'), suggestion(leader.uid, { title: 'A Man Called Ove', author: 'Fredrik Backman' }));
+  const ove = doc(ana.db, 'suggestions', 'ove');
+  await updateDoc(ove, { [`votes.${ana.uid}`]: true });
+  assert.equal(Object.keys((await getDoc(ove)).data().votes).length, 2);
+  await denied(updateDoc(ove, { [`votes.${ana.uid}`]: 5 }));
+  await denied(updateDoc(ove, { [`votes.${leader.uid}`]: deleteField() }));
+  await denied(updateDoc(ove, { title: 'Changed' }));
+  await denied(updateDoc(doc(outsider.db, 'suggestions', 'ove'), { [`votes.${outsider.uid}`]: true }));
+  await updateDoc(ove, { [`votes.${ana.uid}`]: deleteField() });
+  await denied(deleteDoc(ove));
+});
+
+test('the leader draws a current member, and only that member chooses the book', async () => {
+  await denied(ana.call('drawPicker', { uids: [ana.uid] }));
+  await denied(setDoc(doc(leader.db, 'settings', 'nextBook'), { pickerId: leader.uid, pick: null }));
+  await assert.rejects(leader.call('drawPicker', { uids: [] }), /who is in the draw/);
+  await assert.rejects(leader.call('drawPicker', { uids: [outsider.uid] }), /Nobody in the draw/);
+  await denied(ana.call('pickNextBook', { id: 'gothic' }));
+
+  await leader.call('drawPicker', { uids: [ana.uid, outsider.uid] });
+  assert.equal((await round(ana)).pickerId, ana.uid, 'people who aren’t members can’t be drawn');
+  await denied(leader.call('pickNextBook', { id: 'gothic' }));
+  await assert.rejects(ana.call('pickNextBook', { id: 'missing' }), /was removed/);
+  await ana.call('pickNextBook', { id: 'ove' });
+  await ana.call('pickNextBook', { id: 'gothic' });
+  assert.equal((await round(ana)).pick.title, 'Mexican Gothic');
+
+  await leader.call('drawPicker', { uids: [leader.uid] });
+  assert.equal((await round(ana)).pick, null, 'drawing again clears the choice');
+  await denied(ana.call('pickNextBook', { id: 'gothic' }));
+});
+
+test('adding the chosen book’s session finishes the round and keeps the other suggestions', async () => {
+  await leader.call('pickNextBook', { id: 'gothic' });
+  await setDoc(doc(leader.db, 'sessions', 'other'), session({ book: 'Beloved' }));
+  await until(async () => (await getDoc(doc(leader.db, 'sessionSync', 'other'))).data()?.threadId, 'the unrelated session');
+  assert.equal((await round(ana)).pick.title, 'Mexican Gothic', 'another book leaves the round alone');
+  await setDoc(doc(leader.db, 'sessions', 'next'), session({ book: 'Mexican gothic', author: '' }));
+  await until(async () => (await round(ana)).pickerId === null, 'the round to finish');
+  const left = (await getDocs(collection(ana.db, 'suggestions'))).docs.map((d) => d.id);
+  assert.deepEqual(left, ['ove']);
+});

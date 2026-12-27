@@ -1,10 +1,10 @@
 # GReads to-do list
 
-Features planned for GReads. The first three are the suggested place to start.
+Features planned for GReads. Next-book voting is done. RSVP and the meeting guide are the suggested place to continue.
 
 | # | Feature | Description | Status | Assigned | Work estimate (in days) | Start date | End date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Next-book voting** | Members suggest titles, with covers, and vote on what the club reads next. A leader closes the vote, and the winner can be used to start the next session. | Not yet started | Unassigned | 3 | | |
+| 1 | **Next-book voting** | Members suggest titles, with covers, and vote for the ones they'd read. A leader draws a member at random, and that member sees the votes and makes the final choice, which can be used to start the next session. | Done | Claude | 3 | 2026-12-27 | 2026-12-27 |
 | 2 | **RSVP and attendance** | Members say whether they're coming to each session, so the host knows how big a table to book. Afterwards, a leader can record who came. | Not yet started | Unassigned | 3 | | |
 | 3 | **Meeting guide** | Discussion questions for each book, shown on its session page. Spoiler tags hide parts of questions and comments until a member taps them, so slower readers stay safe. | Not yet started | Unassigned | 3 | | |
 | 4 | **Club bookshelf** | Every book the club has read, with its cover, average rating and members' one-line reviews. | Not yet started | Unassigned | 3 | | |
