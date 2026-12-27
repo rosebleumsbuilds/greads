@@ -212,10 +212,10 @@ def fantasy_girl():  # elf
     tube([on_face(x, .5 - x * x * .25, .13)[0] for x in (-.7, -.45, -.2, 0, .2, .45, .7)], .028, mat(GOLD, .25, 0, 0, .6)); p, _ = on_face(0, .45, .15); ball(p, (.07, .05, .09), mat(AQUA, .1, .1, 0, 1))
     cape('#4c6a43'); ball((0, -.42, .28), (.08, .05, .08), mat(GOLD, .3, 0, 0, .6)); tome(WINE); wand()
 def fantasy_guy():  # wizard
-    s = '#e9b088'; body('#4a4f93', '#5a60a8', s); face(s, ears=False); shell('#efe9df', under(fringe(.3, -.9, 1.0)), .1, 20, .02); beard('#efe9df', -.5); brows('#efe9df')
+    s = '#e9b088'; body('#4a4f93', '#5a60a8', s); face(s, ears=False); shell('#efe9df', under(fringe(.3, -.9, 1.0), .45), .1, 20, .02); beard('#efe9df', -.5); brows('#efe9df')
     tube([H(0, -.6, -.62), H(0, -.62, -.95), H(.04, -.6, -1.2)], .34, mat('#efe9df', .7, .05, .5), [1.2, .8, .15])
-    hat([(0, 1.22), (.07, 1.12), (.3, .72), (.58, .32), (.82, .04)], '#4a4f93', GOLD, 1.3, bend=.22)
-    for x, z, r in ((-.3, .72, .1), (.22, .95, .08), (.32, .62, .07)): p = H(x + .22 * (z - .4) ** 2, -.8 * (1.02 - (z - .42) * .95) + .02, z + .06); star(p, r * 1.5, GOLD).rotation_euler = (-.6, 0, 0)
+    hat([(0, 1.22), (.07, 1.12), (.3, .74), (.6, .42), (.78, .24), (.9, .04)], '#4a4f93', GOLD, 1.3, z=.42, bend=.22)
+    for x, z, r in ((-.3, .72, .1), (.22, .95, .08), (.3, .72, .07)): p = H(x + .22 * (z - .4) ** 2, -.8 * (1.02 - (z - .42) * .95) + .02, z + .06); star(p, r * 1.5, GOLD).rotation_euler = (-.6, 0, 0)
     tome('#782c39'); wand()
 def fantasy_dragon():
     c, b = '#4fa08f', '#f4dfae'; body(c, skin=c); ball((0, -.1, 0), (.36, .3, .46), mat(b, .7, .1, .2)); head(c, .35)
