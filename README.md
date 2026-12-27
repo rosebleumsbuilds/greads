@@ -1,36 +1,184 @@
+<p align="center">
+  <img src="public/icon-192.png" alt="GReads app icon" width="96">
+</p>
+
 # GReads
 
-The members' app for the GReads book club: sessions with Google Calendar invites, a map of past
-sessions, discussion threads and members-only profiles.
+GReads is a members-only web app for a book club. It keeps the club's sessions, calendar invites,
+cafe map, photos, discussions, member profiles and yearly reading challenge in one place. It can be
+installed on a phone like an app.
 
-- **Web app** (`src/`): React, built with Vite. Installable on a phone.
-- **Access rules** (`firestore.rules`): who can read and write what. Everything is closed by default.
-- **Server** (`functions/`): registration, approvals, username sign-in, calendar invites, book threads.
-- **Database, sign-in, hosting**: Firebase.
+It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
 
-## Set up or publish
+<p align="center">
+  <img src="src/assets/characters/0.webp" alt="Reader in a red hood" width="110">
+  <img src="src/assets/characters/2.webp" alt="Reader in a flower crown" width="110">
+  <img src="src/assets/characters/3.webp" alt="Grandmother with tea" width="110">
+  <img src="src/assets/characters/7.webp" alt="Bear in a bobble hat" width="110">
+  <img src="src/assets/characters/8.webp" alt="Ghost with a book" width="110">
+  <img src="src/assets/characters/9.webp" alt="Kid in a frog hat" width="110">
+</p>
 
-In Google Cloud Shell, from this folder: `bash scripts/setup.sh`. Run it again to publish changes.
-Before the first run, change `asia-southeast1` in `functions/region.js` and `firebase.json` together
-if the data should live elsewhere. The location can't be changed afterwards.
+## Features
 
-## Work on it
+- **Joining and approval.** People sign up with a username and password, an emailed link, or Google.
+  They verify their email, then wait for a leader to approve them.
+- **Sessions and calendar invites.** A leader adds the book, date, venue and details. Every approved
+  member gets a Google Calendar invite, which updates or cancels when the session does.
+- **Session map.** Google Maps pins show where the club has met. A pin opens the month, book, date,
+  venue and photos.
+- **Session photos.** Members add photos through the app, and they are stored in the leader's Google
+  Drive. Members can't change or delete photos. Leaders can remove them.
+- **Discussions.** Each book gets its own thread automatically, and members can start others. Members can
+  comment, and react to posts and comments with emoji.
+- **Member profiles.** A bio, favorite genre, top three books, and either a photo or one of ten clay
+  characters. Only approved members can see them.
+- **2027 reading challenge.** Twelve prompts, each with guide questions and suggested books. Members fill
+  a slot with a club book or their own, and only they can see their challenge.
+- **Leader's desk.** Leaders approve or remove members, name other leaders, and connect Google.
 
-- `npm test` runs the server and access-rule tests on local emulators (needs Java 25).
-- `npm run build:demo` builds the preview with sample data into `dist-demo/`.
-- `npm run typecheck`
+## Built with
 
-## Good to know
+| Part | Technology |
+| --- | --- |
+| Web app | React, TypeScript, Vite |
+| Sign-in | Firebase Authentication |
+| Database | Cloud Firestore, with access rules that are closed by default |
+| Server | Cloud Functions for Firebase (Node.js 22) |
+| Hosting | Firebase Hosting |
+| Google services | Calendar, Drive, Maps, Places |
+| Book covers | [Open Library](https://openlibrary.org) first, then [Google Books](https://books.google.com) |
 
-- Session photos live in a "GReads Book Club photos" folder in the leader's Google Drive, one subfolder
-  per session. Members add them through the app and have no access to the folder itself, because Drive's
-  Editor role would also let them delete. The app can only see files it created.
-- Profile photos are stored in the database. Photos are shrunk in the browser, which drops location data.
-- The leader is whoever verifies the `ADMIN_EMAIL` address given to the setup script.
-- The reading challenge's prompts and suggested books are in `src/challenge.ts`. For another year, change `YEAR`
-  there and the year in `firestore.rules`. Covers are shown straight from Open Library, then Google Books;
-  the app saves only a reference to each one.
-- Calendar events live in a separate "GReads Book Club" calendar the app creates. It can't read any other calendar.
-- The look is "Indiecraft": felt, yarn, cut paper and stitches. The scene, wordmark, textures and icons
-  are drawn in `art/scene.html`; `node art/render.mjs` (needs Chrome and playwright-core) redraws them.
-  The ten default profile characters are sculpted and rendered by `art/characters.py` (needs `pip install bpy pillow`).
+## Try it on your computer
+
+You need [Node.js](https://nodejs.org) 22 or newer. The preview uses made-up members, so it needs no
+Firebase project, and nothing you do in it is saved.
+
+```bash
+git clone https://github.com/rosebleumsbuilds/greads.git
+cd greads
+npm ci
+VITE_DEMO=1 npm run dev
+```
+
+Open the address it prints. Use **View as** at the top to switch between a leader, a member and a new
+visitor. On Windows, run these commands in Git Bash or WSL.
+
+## File structure
+
+```text
+greads/
+├── README.md               This file
+├── SETUP.md                How to put the app online with Firebase
+├── LICENSE                 MIT License
+├── index.html              The page the web app loads into
+├── package.json            Web app dependencies and commands
+├── package-lock.json       Exact dependency versions
+├── vite.config.ts          Build settings, phone install details, and the live/preview switch
+├── tsconfig.json           TypeScript settings
+├── firebase.json           Hosting, functions, security headers and local emulator settings
+├── firestore.rules         Who can read and write each part of the database
+├── firestore.indexes.json  Database indexes
+├── .env.example            Settings the web app needs (setup.sh fills them in)
+├── src/                    The web app
+├── functions/              The server
+├── public/                 App icons
+├── scripts/                Setup and test scripts
+├── tests/                  Automated tests
+└── art/                    Source for the artwork
+```
+
+### `src/`: the web app
+
+| File | What it does |
+| --- | --- |
+| `main.tsx` | Starts the app, and holds the menu and the list of pages |
+| `ui.tsx` | Shared pieces: avatars, book covers, form fields, dates, photo shrinking |
+| `style.css` | All the styling, including dark mode |
+| `challenge.ts` | The reading challenge's year, prompts, guide questions and suggested books |
+| `maps.ts` | Loads Google Maps and draws the pins |
+| `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
+| `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
+| `pages/Challenge.tsx` | The challenge on the home page, and a page for each prompt |
+| `pages/MapPage.tsx` | The session map, and the cafe search used when adding a session |
+| `pages/Talk.tsx` | Discussion threads, comments and reactions |
+| `pages/Members.tsx` | Member list, profiles and profile editing |
+| `pages/Admin.tsx` | The leader's desk |
+| `backend/types.ts` | The data types, and the list of everything a backend must do |
+| `backend/firebase.ts` | The live backend, which talks to Firebase |
+| `backend/demo.ts` | The preview backend, with sample data held in memory |
+| `backend/books.ts` | Finds books and covers in Open Library and Google Books |
+| `assets/` | Scenery, textures, the GReads wordmark, and the ten characters |
+
+### `functions/`: the server
+
+| File | What it does |
+| --- | --- |
+| `index.js` | Registration, approvals, username sign-in, invites, photos and book threads |
+| `calendar.js` | Connects the leader's Google account, and creates and updates calendar events |
+| `drive.js` | Saves, reads and removes session photos in the leader's Google Drive |
+| `region.js` | The Google Cloud location the server and database use |
+| `package.json`, `package-lock.json` | Server dependencies and their exact versions |
+
+### `scripts/`, `tests/` and `art/`
+
+| File | What it does |
+| --- | --- |
+| `scripts/setup.sh` | Sets up the Firebase project and publishes the app. Safe to run again |
+| `scripts/test.sh` | Runs the tests on local Firebase emulators |
+| `tests/backend.test.js` | Tests for the server and the database rules |
+| `tests/fake-google.js` | A stand-in for Google Calendar and Drive, so tests never contact the real ones |
+| `tests/helpers.js` | Shared test helpers |
+| `art/scene.html` | Draws the scenery, wordmark, textures and icons |
+| `art/render.mjs` | Saves that artwork as image files (needs Chrome and `playwright-core`) |
+| `art/characters.py` | Sculpts and renders the ten characters (needs `pip install bpy pillow`) |
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `VITE_DEMO=1 npm run dev` | Runs the preview locally and reloads as you edit |
+| `npm run build:demo` | Builds the preview into `dist-demo/` |
+| `npm run typecheck` | Checks the TypeScript code |
+| `npm test` | Runs the server and database rule tests. Needs Java 25 or newer |
+| `bash scripts/setup.sh` | Sets up or publishes the live app. See [SETUP.md](SETUP.md) |
+
+Before the first `npm test`, install the server's dependencies with `npm ci --prefix functions`.
+
+## How to contribute
+
+Bug reports, ideas and pull requests are welcome.
+
+1. For anything bigger than a small fix, [open an issue](https://github.com/rosebleumsbuilds/greads/issues)
+   first so we can agree on the approach.
+2. Fork the repository and create a branch, such as `fix-map-pins`.
+3. Make your change and look at it in the preview, on a narrow screen as well as a wide one.
+4. Run `npm run typecheck` and `npm test`. If you change the server or `firestore.rules`, add a test.
+5. Open a pull request that says what changed and why. Include a screenshot if it changes how
+   something looks.
+
+A few things to know before you edit:
+
+- **New backend features go in three places:** `types.ts`, `firebase.ts` and `demo.ts` in `src/backend/`,
+  so the preview keeps working.
+- **Access is enforced on the server.** Hiding a button isn't enough. Protect data in `firestore.rules`
+  or in `functions/`.
+- **Changing the challenge year** means updating `YEAR` in `src/challenge.ts` and the year in
+  `firestore.rules`. Prompt labels can change, but their ids can't, because members' books are saved
+  under them.
+- **Never commit secrets or members' details.** Git already ignores the `.env` files that setup creates.
+
+If you find a security problem, please don't post the details in a public issue. Contact
+[@rosebleumsbuilds](https://github.com/rosebleumsbuilds) privately instead.
+
+## Privacy
+
+- Profiles, sessions, photos and discussions are visible only to approved members.
+- Members' email addresses are visible only to leaders, and calendar invites hide the guest list.
+- Firebase Authentication handles passwords. The app's database never stores them.
+- The app can reach only the calendar and Drive files it creates in the leader's Google account.
+- Photos are shrunk in the browser before upload, which also removes their location data.
+
+## License
+
+[MIT](LICENSE)
