@@ -26,6 +26,7 @@ service cloud.firestore {
         && coverRef(b.cover);
     }
     function coverRef(c) { return c == null || c.matches('^(ol:[0-9]{1,12}|gb:[A-Za-z0-9_-]{1,40})$'); }
+    function point(p) { return p.lat is number && p.lat >= -90 && p.lat <= 90 && p.lng is number && p.lng >= -180 && p.lng <= 180; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // A reaction is stored as reactions[uid] = emoji, so a member can only touch their own entry.
@@ -34,6 +35,13 @@ service cloud.firestore {
         && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([uid()])
         && (!(uid() in request.resource.data.reactions)
             || request.resource.data.reactions[uid()] in ['❤️', '👍', '😂', '😮', '😢', '📚']);
+    }
+
+    // A vote is stored as votes[uid] = true, in the same way.
+    function onlyMyVote() {
+      return changed().hasOnly(['votes'])
+        && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([uid()])
+        && (!(uid() in request.resource.data.votes) || request.resource.data.votes[uid()] == true);
     }
 
     match /users/{id} {
@@ -75,7 +83,7 @@ service cloud.firestore {
         && book(request.resource.data);
     }
 
-    // Books put forward for the next read. A vote is stored as votes[uid] = true, so a member can only touch their own.
+    // Books put forward for the next read. 
     match /suggestions/{id} {
       allow read: if isMember();
       allow create: if isMember()
@@ -86,10 +94,23 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.votes.keys().hasOnly([uid()])
         && request.resource.data.votes[uid()] == true;
-      allow update: if isMember()
-        && changed().hasOnly(['votes'])
-        && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([uid()])
-        && (!(uid() in request.resource.data.votes) || request.resource.data.votes[uid()] == true);
+      allow update: if isMember() && onlyMyVote();
+      allow delete: if isLeader() || (isMember() && resource.data.suggestedBy == uid());
+    }
+
+    // Cafes members would like to try. Each needs a place on the map.
+    match /cafes/{id} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['venue', 'address', 'lat', 'lng', 'note', 'suggestedBy', 'createdAt', 'votes'])
+        && filled(request.resource.data.venue, 200) && text(request.resource.data.address, 400)
+        && point(request.resource.data)
+        && text(request.resource.data.note, 300)
+        && request.resource.data.suggestedBy == uid()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.votes.keys().hasOnly([uid()])
+        && request.resource.data.votes[uid()] == true;
+      allow update: if isMember() && onlyMyVote();
       allow delete: if isLeader() || (isMember() && resource.data.suggestedBy == uid());
     }
 
@@ -103,7 +124,7 @@ service cloud.firestore {
           && filled(s.venue, 200) && text(s.address, 400) && text(s.details, 3000)
           && coverRef(s.get('cover', null))
           && ((s.lat == null && s.lng == null)
-              || (s.lat is number && s.lat >= -90 && s.lat <= 90 && s.lng is number && s.lng >= -180 && s.lng <= 180));
+              || point(s));
       }
       allow read: if isMember();
       allow create, update: if isLeader() && valid(request.resource.data);

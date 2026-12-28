@@ -32,6 +32,8 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
   one-line review. Ribbons mark the highest rated book and the most debated one.
 - **Session map.** Google Maps pins show where the club has met. A pin opens the month, book, date,
   venue and photos.
+- **Cafe wishlist.** Members suggest cafes to try next and say which ones they'd go to. These have their own pin on
+  the map, and a cafe leaves the wishlist once the club has met there.
 - **Session photos.** Members add photos through the app, and they are stored in the leader's Google
   Drive. Members can't change or delete photos. Leaders can remove them.
 - **Discussions.** Each book gets its own thread automatically, and members can start others. Members can
@@ -115,7 +117,7 @@ greads/
 | `pages/Bookshelf.tsx` | The bookshelf, and the ratings and reviews on a book's session page |
 | `pages/Challenge.tsx` | The reading challenge, and a page for each prompt |
 | `pages/NextBook.tsx` | Book suggestions, votes, and the randomizer that draws who chooses |
-| `pages/MapPage.tsx` | The session map, and the cafe search used when adding a session |
+| `pages/MapPage.tsx` | The session map, the cafe wishlist, and the cafe search used when adding a session |
 | `pages/Talk.tsx` | Discussion threads, comments and reactions |
 | `pages/Guide.tsx` | The meeting guide and question box at the top of a book's thread |
 | `pages/Members.tsx` | Member list, profiles and profile editing |
@@ -190,7 +192,7 @@ If you find a security problem, please don't post the details in a public issue.
 
 ## Privacy
 
-- Profiles, sessions, photos, discussions, ratings, reviews, meeting questions, book suggestions and votes are visible only to approved members.
+- Profiles, sessions, photos, discussions, ratings, reviews, meeting questions, book and cafe suggestions, and votes are visible only to approved members.
 - Members' email addresses are visible only to leaders, and calendar invites hide the guest list.
 - Firebase Authentication handles passwords. The app's database never stores them.
 - The app can reach only the calendar and Drive files it creates in the leader's Google account.

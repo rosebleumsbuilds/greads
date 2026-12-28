@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addPin, loadMaps } from '../maps';
-import type { Session } from '../backend/types';
-import { Cover, Empty, Loading, Problem, dateOf, monthOf, timeOf, useClub } from '../ui';
-import { PhotoStrip } from './Sessions';
+import backend from '#backend';
+import type { Cafe, Session } from '../backend/types';
+import { Author, Confirm, Cover, Field, Loading, Problem, TabTitle, dateOf, monthOf, submit, timeOf, useAction, useClub, useLive } from '../ui';
+import { PhotoStrip, directions } from './Sessions';
 
 type Point = { lat: number; lng: number };
 interface Spot extends Point { key: string; venue: string; sessions: Session[] }
@@ -13,7 +14,7 @@ function toSpots(sessions: Session[]): Spot[] {
   const spots = new Map<string, Spot>();
   for (const s of sessions) {
     if (s.lat == null || s.lng == null || s.endsAt >= Date.now()) continue;
-    const key = `${s.lat.toFixed(4)},${s.lng.toFixed(4)}`;
+    const key = placeKey({ lat: s.lat, lng: s.lng });
     if (!spots.has(key)) spots.set(key, { key, lat: s.lat, lng: s.lng, venue: s.venue, sessions: [] });
     spots.get(key)!.sessions.push(s);
   }
@@ -35,20 +36,37 @@ function useMaps() {
 }
 
 const OPTIONS: google.maps.MapOptions = { mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false, gestureHandling: 'greedy' };
+const ANYWHERE = { lat: 10, lng: 110 }; // with the map zoomed out, until there's a place to show
 
+interface Pin extends Point { key: string; label: string; text: string; wish: boolean }
+const placeKey = (p: Point) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+
+/** Where the club has met, and the cafes members would like to try. */
 export function MapPage() {
-  const { sessions } = useClub();
-  const spots = useMemo(() => toSpots(sessions ?? []), [sessions]);
+  const { sessions, byId } = useClub();
+  const cafes = useLive<Cafe[]>((cb, err) => backend.watchCafes(cb, err), []);
   const [selected, setSelected] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const spots = useMemo(() => toSpots(sessions ?? []), [sessions]);
+  const votes = (c: Cafe) => Object.keys(c.votes).filter((u) => byId.has(u)); // only people still in the club
+  // Once the club has met at a cafe, it counts as visited and leaves the wishlist.
+  const wishes = (cafes.value ?? []).filter((c) => !spots.some((s) => s.key === placeKey(c))).sort((a, b) => votes(b).length - votes(a).length || a.createdAt - b.createdAt);
+  // Compared as text, so a new vote doesn't redraw the pins and move the map.
+  const drawn = JSON.stringify([
+    ...spots.map((s): Pin => ({ key: s.key, lat: s.lat, lng: s.lng, wish: false, text: String(s.sessions.length), label: `${s.venue}, ${s.sessions.length} session${s.sessions.length > 1 ? 's' : ''}` })),
+    ...[...wishes].sort((a, b) => a.createdAt - b.createdAt).map((c): Pin => ({ key: c.id, lat: c.lat, lng: c.lng, wish: true, text: '♥', label: `${c.venue}, on the wishlist` })),
+  ]);
+  const pins = useMemo(() => JSON.parse(drawn) as Pin[], [drawn]);
+  const open = useCallback((key: string | null) => { setSelected(key); setAdding(false); }, []);
   const spot = spots.find((s) => s.key === selected);
+  const wish = wishes.find((c) => c.id === selected);
   if (!sessions) return <Loading />;
-  if (!spots.length) return <div className="page"><Empty title="The map is empty for now"><p>After each session, its cafe is pinned here with the book, the date and photos.</p></Empty></div>;
   return (
     <div className="map-page">
-      {import.meta.env.VITE_DEMO ? <PreviewMap spots={spots} selected={selected} onSelect={setSelected} /> : <LiveMap spots={spots} selected={selected} onSelect={setSelected} />}
+      {import.meta.env.VITE_DEMO ? <PreviewMap pins={pins} selected={selected} onSelect={open} /> : <LiveMap pins={pins} selected={selected} onSelect={open} />}
       <aside className="map-side">
-        {spot ? <>
-          <button className="quiet" onClick={() => setSelected(null)}>Back to all places</button>
+        {adding ? <SuggestCafe spots={spots} wishes={wishes} onDone={() => setAdding(false)} /> : spot ? <>
+          <button className="quiet" onClick={() => open(null)}>Back to all places</button>
           <h1>{spot.venue}</h1>
           {spot.sessions.map((s) => (
             <article key={s.id} className="visit">
@@ -57,20 +75,70 @@ export function MapPage() {
               <PhotoStrip id={s.id} book={s.book} />
               <Link to={`/sessions/${s.id}`}>See the session and all its photos</Link>
             </article>))}
-        </> : <>
-          <Link to="/" className="back">Home</Link>
-          <h1>Where we’ve met</h1>
-          <ul className="places">{spots.map((s) => <li key={s.key}><button onClick={() => setSelected(s.key)}><strong>{s.venue}</strong><span>{s.sessions.map((x) => x.book).join(', ')}</span></button></li>)}</ul>
+        </> : wish ? <Wish key={wish.id} c={wish} voters={votes(wish)} onBack={() => open(null)} /> : <>
+          <TabTitle tab="setting" />
+          <div className="title-row"><h2><i className="key wish" aria-hidden="true">♥</i>Where to next?</h2><button type="button" onClick={() => setAdding(true)}>Suggest a cafe</button></div>
+          <Problem>{cafes.error}</Problem>
+          {!cafes.value && !cafes.error && <Loading />}
+          {cafes.value && !wishes.length && <p className="muted">The wishlist is empty. Know a good cafe?</p>}
+          <ul className="places">{wishes.map((c) => <li key={c.id}><button onClick={() => open(c.id)}><strong>{c.venue}</strong><span>{votes(c).length} would go</span></button></li>)}</ul>
+          <h2><i className="key" aria-hidden="true" />Where we’ve met</h2>
+          {!spots.length && <p className="muted">After each session, its cafe is pinned here with the book, the date and photos.</p>}
+          <ul className="places">{spots.map((s) => <li key={s.key}><button onClick={() => open(s.key)}><strong>{s.venue}</strong><span>{s.sessions.map((x) => x.book).join(', ')}</span></button></li>)}</ul>
         </>}
       </aside>
     </div>
   );
 }
 
-interface MapProps { spots: Spot[]; selected: string | null; onSelect: (key: string) => void }
-const pinLabel = (s: Spot) => `${s.venue}, ${s.sessions.length} session${s.sessions.length > 1 ? 's' : ''}`;
+function Wish({ c, voters, onBack }: { c: Cafe; voters: string[]; onBack: () => void }) {
+  const { me, byId, isLeader } = useClub();
+  const { busy, error, run } = useAction();
+  const going = !!c.votes[me.uid];
+  return (
+    <>
+      <button className="quiet" onClick={onBack}>Back to all places</button>
+      <h1>{c.venue}</h1>
+      <p className="when">On the wishlist</p>
+      {c.address && <p>{c.address}</p>}
+      {c.note && <p>“{c.note}”</p>}
+      <p className="by">Suggested by <Author uid={c.suggestedBy} /></p>
+      <p><a href={directions(c)} target="_blank" rel="noreferrer">Open in Google Maps</a></p>
+      <div className="row"><button type="button" className="chip" aria-pressed={going} disabled={busy} onClick={() => run(() => backend.voteCafe(c.id, !going))}>{going ? '✓ You’d go' : 'I’d go'}</button><span>{voters.length} would go</span></div>
+      {voters.length > 0 && <small>{voters.map((u) => (u === me.uid ? 'You' : byId.get(u)!.displayName)).join(', ')}</small>}
+      <Problem>{error}</Problem>
+      <div className="row">
+        {isLeader && <Link className="button" to="/sessions/new" state={{ venue: c.venue, address: c.address, lat: c.lat, lng: c.lng }}>Plan a session here</Link>}
+        {(isLeader || c.suggestedBy === me.uid) && <Confirm label="Remove" question={`Take ${c.venue} off the wishlist?`} yes="Remove it" onYes={() => backend.deleteCafe(c.id)} />}
+      </div>
+    </>
+  );
+}
 
-function LiveMap({ spots, selected, onSelect }: MapProps) {
+function SuggestCafe({ spots, wishes, onDone }: { spots: Spot[]; wishes: Cafe[]; onDone: () => void }) {
+  const [f, setF] = useState<{ venue: string; address: string; note: string; at: Point | null }>({ venue: '', address: '', note: '', at: null });
+  const { busy, error, run } = useAction();
+  const known = f.at && (spots.some((s) => s.key === placeKey(f.at!)) ? 'We’ve already met here.' : wishes.some((c) => placeKey(c) === placeKey(f.at!)) ? 'This cafe is already on the wishlist. Tap it there to say you’d go.' : null);
+  const save = async () => {
+    if (f.at && !known && await run(() => backend.suggestCafe({ venue: f.venue.trim(), address: f.address.trim(), note: f.note.trim(), ...f.at! }))) onDone();
+  };
+  return (
+    <form onSubmit={submit(save)}>
+      <h1>Suggest a cafe</h1>
+      <PlacePicker at={f.at} without="Search for the cafe or tap the map. A suggestion needs a pin." onPick={({ lat, lng, ...found }) => setF((v) => ({ ...v, ...found, at: { lat, lng } }))} />
+      <Problem>{known}</Problem>
+      <Field label="Cafe name"><input required maxLength={200} pattern=".*\S.*" value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} /></Field>
+      <Field label="Address (optional)"><input maxLength={400} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+      <Field label="Why this one? (optional)"><textarea rows={2} maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+      <Problem>{error}</Problem>
+      <div className="row"><button disabled={busy || !f.at || !!known}>{busy ? 'Saving…' : 'Add to the wishlist'}</button><button type="button" className="quiet" onClick={onDone}>Cancel</button></div>
+    </form>
+  );
+}
+
+interface MapProps { pins: Pin[]; selected: string | null; onSelect: (key: string) => void }
+
+function LiveMap({ pins, selected, onSelect }: MapProps) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -78,45 +146,49 @@ function LiveMap({ spots, selected, onSelect }: MapProps) {
 
   useEffect(() => {
     if (!maps || !box.current) return;
-    map.current ??= new maps.Map(box.current, { ...OPTIONS, center: spots[0], zoom: 14 });
+    map.current ??= new maps.Map(box.current, { ...OPTIONS, center: pins[0] ?? ANYWHERE, zoom: pins.length ? 14 : 3 });
     const bounds = new maps.LatLngBounds();
-    const remove = spots.map((s) => {
+    const remove = pins.map((p) => {
       const button = document.createElement('button');
-      button.type = 'button'; button.className = 'pin';
-      button.setAttribute('aria-label', pinLabel(s));
-      button.textContent = String(s.sessions.length);
-      button.onclick = () => onSelect(s.key);
-      buttons.current.set(s.key, button);
-      bounds.extend(s);
-      return addPin(maps, map.current!, s, button);
+      button.type = 'button'; button.className = p.wish ? 'pin wish' : 'pin';
+      button.setAttribute('aria-label', p.label);
+      button.textContent = p.text;
+      button.onclick = () => onSelect(p.key);
+      buttons.current.set(p.key, button);
+      bounds.extend(p);
+      return addPin(maps, map.current!, p, button);
     });
-    if (spots.length > 1) map.current.fitBounds(bounds, 60);
+    if (pins.length > 1) map.current.fitBounds(bounds, 60);
+    else if (pins.length) { map.current.setCenter(pins[0]); map.current.setZoom(14); }
     return () => { remove.forEach((f) => f()); buttons.current.clear(); };
-  }, [maps, spots, onSelect]);
+  }, [maps, pins, onSelect]);
 
   useEffect(() => {
     buttons.current.forEach((b, key) => b.setAttribute('aria-pressed', String(key === selected)));
-    const s = spots.find((x) => x.key === selected);
-    if (s) map.current?.panTo(s);
-  }, [selected, spots, maps]);
+    const p = pins.find((x) => x.key === selected);
+    if (p) map.current?.panTo(p);
+  }, [selected, pins, maps]);
 
   return <div className="map">{problem ? <Problem>{problem}</Problem> : <div ref={box} className="map-box" />}</div>;
 }
 
 /** The preview page can't load Google Maps, so it shows the same pins on a plain ground. */
-function PreviewMap({ spots, selected, onSelect }: MapProps) {
-  const lats = spots.map((s) => s.lat), lngs = spots.map((s) => s.lng);
+function PreviewMap({ pins, selected, onSelect }: MapProps) {
+  const lats = pins.map((s) => s.lat), lngs = pins.map((s) => s.lng);
   const place = (v: number, all: number[]) => { const lo = Math.min(...all), hi = Math.max(...all); return hi === lo ? 50 : 18 + ((v - lo) / (hi - lo)) * 64; };
   return (
     <div className="map preview-map">
-      {spots.map((s) => <button key={s.key} className="pin" aria-label={pinLabel(s)} aria-pressed={s.key === selected} onClick={() => onSelect(s.key)} style={{ left: `${place(s.lng, lngs)}%`, top: `${100 - place(s.lat, lats)}%` }}>{s.sessions.length}</button>)}
+      {pins.map((p) => <button key={p.key} className={p.wish ? 'pin wish' : 'pin'} aria-label={p.label} aria-pressed={p.key === selected} onClick={() => onSelect(p.key)} style={{ left: `${place(p.lng, lngs)}%`, top: `${100 - place(p.lat, lats)}%` }}>{p.text}</button>)}
       <p>Your real Google map appears here once the app is set up. Tap a pin.</p>
     </div>
   );
 }
 
+// The preview can't search Google, so it offers these instead.
+const SAMPLES = [['Corner Crumb', 14.5601, 121.0581], ['Slow Sip Cafe', 14.5741, 121.0519], ['Bean There', 14.5468, 121.0432]] as const;
+
 /** Search for the cafe, or tap the map, to set where the pin goes. */
-export function PlacePicker({ at, onPick }: { at: Point | null; onPick: (p: Point & { venue?: string; address?: string }) => void }) {
+export function PlacePicker({ at, onPick, without = 'Without a pin, the session won’t show on the map.' }: { at: Point | null; without?: string; onPick: (p: Point & { venue?: string; address?: string }) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const { maps, problem } = useMaps();
   const [text, setText] = useState('');
@@ -128,7 +200,7 @@ export function PlacePicker({ at, onPick }: { at: Point | null; onPick: (p: Poin
 
   useEffect(() => {
     if (!maps || !box.current || map.current) return;
-    map.current = new maps.Map(box.current, { ...OPTIONS, center: at ?? { lat: 10, lng: 110 }, zoom: at ? 16 : 3 });
+    map.current = new maps.Map(box.current, { ...OPTIONS, center: at ?? ANYWHERE, zoom: at ? 16 : 3 });
     map.current.addListener('click', (e: google.maps.MapMouseEvent) => { if (e.latLng) pick.current({ lat: e.latLng.lat(), lng: e.latLng.lng() }); });
   }, [maps, at]);
   useEffect(() => {
@@ -140,7 +212,10 @@ export function PlacePicker({ at, onPick }: { at: Point | null; onPick: (p: Poin
     return addPin(maps, map.current, at, dot);
   }, [maps, at?.lat, at?.lng]);
 
-  if (import.meta.env.VITE_DEMO) return <p className="note">In the real app, you search for the cafe on Google Maps here and it fills in the venue, address and pin.</p>;
+  if (import.meta.env.VITE_DEMO) return (
+    <div className="note"><p>In the real app, you search for the cafe on Google Maps here. In this preview, tap a sample cafe instead:</p>
+      <div className="row">{SAMPLES.map(([venue, lat, lng]) => <button key={venue} type="button" className="chip" aria-pressed={at?.lat === lat} onClick={() => onPick({ venue, address: 'Sample address', lat, lng })}>{venue}</button>)}</div></div>
+  );
 
   const search = async () => {
     if (!maps || !text.trim()) return;
@@ -162,7 +237,7 @@ export function PlacePicker({ at, onPick }: { at: Point | null; onPick: (p: Poin
       {results && (results.length ? <ul className="places">{results.map((r, i) => <li key={i}><button type="button" onClick={() => { onPick(r); setResults(null); }}><strong>{r.venue}</strong><span>{r.address}</span></button></li>)}</ul> : <p className="muted">No places found. Try adding the city.</p>)}
       <Problem>{error ?? problem}</Problem>
       {!problem && <div ref={box} className="picker-map" />}
-      <small>{at ? 'Pinned. Tap the map to move the pin.' : 'Without a pin, the session won’t show on the map.'}</small>
+      <small>{at ? 'Pinned. Tap the map to move the pin.' : without}</small>
     </fieldset>
   );
 }

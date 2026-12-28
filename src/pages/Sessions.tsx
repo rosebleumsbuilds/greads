@@ -16,7 +16,7 @@ import { PlacePicker } from './MapPage';
 import { GuideLink } from './Guide';
 import { NextBookNews } from './NextBook';
 
-const directions = (s: Session) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
+export const directions = (s: Pick<Session, 'venue' | 'address' | 'lat' | 'lng'>) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
 
 export function Sessions() {
   const { sessions, isLeader } = useClub();
@@ -49,12 +49,10 @@ export function Sessions() {
       <NextBookNews />
       <div className="couch floor"><img src={sofa} alt="" width={1340} height={640} loading="lazy" /></div>
       <div className="cafe back-room">
-        <div className="page">
+        {(isLeader || later.length > 0) && <div className="page">
+          {isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}
           {later.length > 0 && <><h2>Later</h2><SessionList items={later} /></>}
-          <h2>Where we’ve met</h2>
-          <p>Every cafe we’ve read in is on the map, with photos from each session.</p>
-          <div className="row">{isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}<Link className="button outline" to="/map">Open the map</Link></div>
-        </div>
+        </div>}
         <div className="tables"><img src={heroes} alt="" width={700} height={630} loading="lazy" /><img src={villains} alt="" width={700} height={630} loading="lazy" /></div>
       </div>
     </>
@@ -201,12 +199,12 @@ function Editor({ session }: { session?: Session }) {
   const nav = useNavigate();
   const { profiles } = useClub();
   const { state } = useLocation();
-  const start: Partial<Session> | null = session ?? state; // the Next book page passes the chosen book along
+  const start: Partial<Session> | null = session ?? state; // the Next book page passes the chosen book along, and the map a cafe from the wishlist
   const from = session && toLocal(session.startsAt);
   const [f, setF] = useState({
     book: start?.book ?? '', author: start?.author ?? '', selectedBy: start?.selectedBy ?? '',
     date: from?.date ?? '', start: from?.time ?? '15:00', end: session ? toLocal(session.endsAt).time : '17:00',
-    venue: session?.venue ?? '', address: session?.address ?? '', lat: session?.lat ?? null, lng: session?.lng ?? null, details: session?.details ?? '',
+    venue: start?.venue ?? '', address: start?.address ?? '', lat: start?.lat ?? null, lng: start?.lng ?? null, details: session?.details ?? '',
   });
   const [known] = useState<Book | null>(() => (start?.book && start.cover !== undefined ? { title: start.book, author: start.author ?? '', year: null, cover: start.cover } : null));
   const covers = useCovers(f.book.trim(), f.author.trim(), known, true);

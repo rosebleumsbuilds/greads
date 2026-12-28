@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { coverUrl, findBooks } from './books';
-import type { Account, Backend, Book, Comment, Profile, Question, Review, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, Cafe, Comment, Profile, Question, Review, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -171,6 +171,14 @@ const backend: Backend = {
     (d) => cb({ pickerId: d.data()?.pickerId ?? null, pick: d.data()?.pick ?? null }), onError),
   async drawPicker(uids) { await call('drawPicker', { uids }); },
   async pickNextBook(id) { await call('pickNextBook', { id }); },
+
+  watchCafes: (cb, onError) => onSnapshot(query(collection(db, 'cafes'), orderBy('createdAt')),
+    (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id, createdAt: ms(d.data().createdAt) }) as Cafe)), onError),
+  async suggestCafe({ venue, address, lat, lng, note }) {
+    await addDoc(collection(db, 'cafes'), { venue, address, lat, lng, note, suggestedBy: uid(), createdAt: serverTimestamp(), votes: { [uid()]: true } });
+  },
+  deleteCafe: (id) => deleteDoc(doc(db, 'cafes', id)),
+  voteCafe: (id, on) => updateDoc(doc(db, 'cafes', id), { [`votes.${uid()}`]: on ? true : deleteField() }),
 
   watchAccounts: (cb, onError) => onSnapshot(collection(db, 'users'),
     (s) => cb(s.docs.map((d) => ({ ...d.data(), uid: d.id }) as Account)), onError),

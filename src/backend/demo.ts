@@ -1,6 +1,6 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
 import { PROMPTS } from '../challenge';
-import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Review, Session, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, Cafe, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Review, Session, SessionSync, Suggestion, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -40,6 +40,12 @@ const s = {
   avatars: {} as Record<string, string>,
   photos: {} as Record<string, (Photo & { jpeg: string })[]>,
   calendar: { connected: true, photos: true, error: null } as CalendarSettings,
+  cafes: ([
+    ['Moonbeam Roasters', 14.5702, 121.0452, 'mika', 'Window seats, good light, and they don’t rush you.', ['mika', 'jo.reads', 'theo', 'paperback_pia']],
+    ['Page & Pour', 14.5497, 121.0318, 'paperback_pia', 'There’s a shelf of old paperbacks you can borrow.', ['paperback_pia', 'mika']],
+    ['The Quiet Kettle', 14.5795, 121.0247, 'theo', '', ['theo']],
+  ] as [string, number, number, string, string, string[]][]).map(([venue, lat, lng, suggestedBy, note, votes], i) =>
+    ({ id: `c${i}`, venue, address: 'Sample address', lat, lng, suggestedBy, note, createdAt: Date.now() - (9 - i) * DAY, votes: Object.fromEntries(votes.map((v) => [v, true as const])) })) as Cafe[],
   suggestions: [] as Suggestion[],
   nextBook: { pickerId: null, pick: null } as NextBook,
   sync: { s1: { calendar: 'sent', invited: 5 } } as Record<string, SessionSync>,
@@ -202,6 +208,12 @@ const backend: Backend = {
   async pickNextBook(sid) {
     const { id: pid, title, author, year, cover } = s.suggestions.find((x) => x.id === sid)!;
     s.nextBook = { ...s.nextBook, pick: { id: pid, title, author, year, cover } }; changed();
+  },
+  watchCafes: (cb) => watch(() => s.cafes.map((x) => ({ ...x })), cb),
+  async suggestCafe(c) { s.cafes.push({ ...c, id: id(), suggestedBy: s.me, createdAt: Date.now(), votes: { [s.me]: true } }); changed(); },
+  async deleteCafe(cid) { s.cafes = s.cafes.filter((x) => x.id !== cid); changed(); },
+  async voteCafe(cid, on) {
+    const x = s.cafes.find((y) => y.id === cid)!; const votes = { ...x.votes }; if (on) votes[s.me] = true; else delete votes[s.me]; x.votes = votes; changed();
   },
   watchAccounts: (cb) => watch(() => s.accounts.map((a) => ({ ...a })), cb),
   async review(uid, action) {

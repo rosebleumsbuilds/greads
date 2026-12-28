@@ -397,3 +397,21 @@ test('members rate a book once its session has ended, once each and only as them
   await deleteDoc(doc(leader.db, 'sessions', 'rated'));
   await until(async () => (await getDocs(query(collection(ana.db, 'reviews'), where('sessionId', '==', 'rated')))).empty, 'review cleanup');
 });
+
+test('members suggest cafes and say they’d go, only as themselves', async () => {
+  const cafe = (uid, over = {}) => ({ venue: 'Page & Pour', address: '2 Sample St', lat: 14.55, lng: 121.03, note: '', suggestedBy: uid, createdAt: serverTimestamp(), votes: { [uid]: true }, ...over });
+  const at = (v, id) => doc(v.db, 'cafes', id);
+  await setDoc(at(ana, 'pour'), cafe(ana.uid));
+  await setDoc(at(leader, 'kettle'), cafe(leader.uid));
+  for (const over of [{ suggestedBy: leader.uid }, { votes: { [leader.uid]: true } }, { venue: '' }, { lat: null, lng: null }, { lat: 91 }, { note: 'x'.repeat(301) }, { extra: 1 }]) await denied(setDoc(at(ana, 'bad'), cafe(ana.uid, over)));
+  await denied(setDoc(at(outsider, 'bad'), cafe(outsider.uid)));
+  await denied(getDocs(collection(outsider.db, 'cafes')));
+
+  await updateDoc(at(ana, 'kettle'), { [`votes.${ana.uid}`]: true });
+  await denied(updateDoc(at(ana, 'kettle'), { [`votes.${leader.uid}`]: deleteField() }));
+  await denied(updateDoc(at(ana, 'kettle'), { venue: 'Changed' }));
+  await updateDoc(at(ana, 'kettle'), { [`votes.${ana.uid}`]: deleteField() });
+  await denied(deleteDoc(at(ana, 'kettle')));
+  await deleteDoc(at(leader, 'pour'));
+  await deleteDoc(at(leader, 'kettle'));
+});

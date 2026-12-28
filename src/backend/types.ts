@@ -44,6 +44,8 @@ export interface Book { title: string; author: string; year: number | null; cove
 export type ChallengeBooks = Record<string, Book>;
 /** A book put forward for the next read. `votes` holds the uid of everyone who would read it. */
 export interface Suggestion extends Book { id: string; note: string; suggestedBy: string; createdAt: number; votes: Record<string, true> }
+/** A cafe someone would like the club to try. `votes` holds the uid of everyone who'd go. */
+export interface Cafe { id: string; venue: string; address: string; lat: number; lng: number; note: string; suggestedBy: string; createdAt: number; votes: Record<string, true> }
 /** Who was drawn to choose the next book, and what they chose. */
 export interface NextBook { pickerId: string | null; pick: (Book & { id: string }) | null }
 export type ReviewAction = 'approve' | 'reject' | 'makeLeader' | 'makeMember';
@@ -124,6 +126,12 @@ export interface Backend {
   drawPicker(uids: string[]): Promise<void>;
   /** Only for the member who was drawn. */
   pickNextBook(suggestionId: string): Promise<void>;
+
+  watchCafes(cb: (c: Cafe[]) => void, onError: OnError): Stop;
+  /** Adds a cafe to the wishlist along with your own vote for it. */
+  suggestCafe(c: Pick<Cafe, 'venue' | 'address' | 'lat' | 'lng' | 'note'>): Promise<void>;
+  deleteCafe(id: string): Promise<void>;
+  voteCafe(id: string, on: boolean): Promise<void>;
 
   watchAccounts(cb: (a: Account[]) => void, onError: OnError): Stop;
   review(uid: string, action: ReviewAction): Promise<void>;
