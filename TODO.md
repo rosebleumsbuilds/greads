@@ -1,6 +1,6 @@
 # GReads to-do list
 
-Features planned for GReads. Next-book voting, the meeting guide and the club bookshelf are done. RSVP is the suggested place to continue.
+Features planned for GReads. Next-book voting, the meeting guide, the club bookshelf and the cafe wishlist are done. RSVP is the suggested place to continue.
 
 | # | Feature | Description | Status | Assigned | Work estimate (in days) | Start date | End date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ Features planned for GReads. Next-book voting, the meeting guide and the club bo
 | 4 | **Club bookshelf** | Every book the club has read, on a shelf for each year, with its cover, average rating and members' one-line reviews. Members can also say they didn't finish. Ribbons mark the highest rated and most debated books. | Done | Claude | 3 | 2026-12-28 | 2026-12-28 |
 | 5 | **Reading progress** | Members mark the page or percent they've reached in the current book, and see how others are doing. | Not yet started | Unassigned | 2 | | |
 | 6 | **Quote wall** | Members save favorite lines from each book, shown as small cards. | Not yet started | Unassigned | 2 | | |
-| 7 | **Cafe wishlist** | Members suggest cafes to try next. They appear on the session map with a different pin from places the club has already been. | Not yet started | Unassigned | 2 | | |
+| 7 | **Cafe wishlist** | Members suggest cafes to try next. They appear on the session map with a different pin from places the club has already been. Members say which ones they'd go to, and a leader can plan a session at one. | Done | Claude | 2 | 2026-12-28 | 2026-12-28 |
 | 8 | **Year-end recap** | One shareable page with the year's books, meetups, photos and reading challenge highlights. Members choose whether their photos and challenge are included, because both are private to the club or the member today. | Not yet started | Unassigned | 4 | | |
 
 ## How to update this list
