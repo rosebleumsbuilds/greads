@@ -1,6 +1,6 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
 import { PROMPTS } from '../challenge';
-import type { Account, Backend, Book, Cafe, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Review, Session, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, Cafe, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Review, Session, SessionSync, Spot, Suggestion, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -33,6 +33,7 @@ const s = {
     id: sid, book, author, selectedBy, selectedById: { 'Theo Lim': 'theo', 'Mika Tan': 'mika', 'Jo Alvarez': 'jo.reads', 'Pia Cruz': 'paperback_pia' }[selectedBy as string], startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', lat, lng, details,
   })) as Session[],
   reviews: [] as Review[],
+  spots: ([['paperback_pia', 12], ['theo', 63], ['jo.reads', 80], ['mika', 100]] as const).map(([uid, percent], i): Spot => ({ sessionId: 's1', uid, percent, updatedAt: Date.now() - (i + 1) * 36e5 })),
   threads: [] as Thread[],
   comments: {} as Record<string, Comment[]>,
   questions: {} as Record<string, Question[]>,
@@ -155,6 +156,8 @@ const backend: Backend = {
   watchSessions: (cb) => watch(() => [...s.sessions].sort((a, b) => b.startsAt - a.startsAt), cb),
   async saveSession(sid, e) {
     const saved = { ...e, id: sid ?? id() };
+    const old = s.sessions.find((x) => x.id === sid);
+    if (old && plain(old.book) !== plain(e.book) && plain(old.author) !== plain(e.author)) s.spots = s.spots.filter((x) => x.sessionId !== sid);
     s.sessions = [...s.sessions.filter((x) => x.id !== sid), saved];
     if (!s.threads.some((t) => t.kind === 'book' && t.title === e.book)) s.threads.push({ id: `t-${saved.id}-${id()}`, kind: 'book', title: e.book, bookAuthor: e.author, body: '', authorId: null, createdAt: Date.now(), lastActivityAt: Date.now(), commentCount: 0, reactions: {} });
     s.sync[saved.id] = e.endsAt < Date.now() ? { calendar: 'past' } : { calendar: 'sent', invited: active().length };
@@ -174,6 +177,9 @@ const backend: Backend = {
     s.reviews = [...s.reviews.filter((r) => r.id !== rid), { id: rid, sessionId, uid: s.me, stars, text, updatedAt: Date.now() }]; changed();
   },
   async deleteReview(rid) { s.reviews = s.reviews.filter((r) => r.id !== rid); changed(); },
+  watchSpots: (sid, cb) => watch(() => s.spots.filter((x) => x.sessionId === sid), cb),
+  async saveSpot(sessionId, percent) { s.spots = [...s.spots.filter((x) => x.sessionId !== sessionId || x.uid !== s.me), { sessionId, uid: s.me, percent, updatedAt: Date.now() }]; changed(); },
+  async deleteSpot(sessionId) { s.spots = s.spots.filter((x) => x.sessionId !== sessionId || x.uid !== s.me); changed(); },
   watchThreads: (n, cb) => watch(() => [...s.threads].sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, n), cb),
   watchThread: (tid, cb) => watch(() => { const t = s.threads.find((x) => x.id === tid); return t ? { ...t, pickerIds: sessionsOf(t).flatMap((x) => x.selectedById ?? []) } : null; }, cb),
   watchComments: (tid, n, cb) => watch(() => (s.comments[tid] ?? []).slice(-n), cb),

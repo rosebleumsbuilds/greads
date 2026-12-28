@@ -98,6 +98,20 @@ service cloud.firestore {
       allow delete: if isLeader() || (isMember() && resource.data.suggestedBy == uid());
     }
 
+    // How far each member is through a session's book, kept under both their ids until the session ends.
+    match /progress/{id} {
+      function valid(p) {
+        return p.keys().hasOnly(['sessionId', 'uid', 'percent', 'updatedAt'])
+          && filled(p.sessionId, 128) && p.uid == uid() && id == p.sessionId + '_' + uid()
+          && p.percent is int && p.percent >= 0 && p.percent <= 100
+          && p.updatedAt == request.time
+          && get(/databases/$(database)/documents/sessions/$(p.sessionId)).data.endsAt > request.time;
+      }
+      allow read: if isMember();
+      allow create, update: if isMember() && valid(request.resource.data);
+      allow delete: if isMember() && resource.data.uid == uid();
+    }
+
     // Cafes members would like to try. Each needs a place on the map.
     match /cafes/{id} {
       allow read: if isMember();

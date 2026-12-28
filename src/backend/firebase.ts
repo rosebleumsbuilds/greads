@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { coverUrl, findBooks } from './books';
-import type { Account, Backend, Book, Cafe, Comment, Profile, Question, Review, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, Cafe, Comment, Profile, Question, Review, Session, SessionEdit, SessionSync, Spot, Suggestion, Thread } from './types';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -117,6 +117,11 @@ const backend: Backend = {
     (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id, updatedAt: ms(d.data().updatedAt) }) as Review)), onError),
   saveReview: (sessionId, stars, text) => setDoc(doc(db, 'reviews', `${sessionId}_${uid()}`), { sessionId, uid: uid(), stars, text, updatedAt: serverTimestamp() }),
   deleteReview: (id) => deleteDoc(doc(db, 'reviews', id)),
+
+  watchSpots: (sessionId, cb, onError) => onSnapshot(query(collection(db, 'progress'), where('sessionId', '==', sessionId)),
+    (s) => cb(s.docs.map((d) => ({ ...d.data(), updatedAt: ms(d.data().updatedAt) }) as Spot)), onError),
+  saveSpot: (sessionId, percent) => setDoc(doc(db, 'progress', `${sessionId}_${uid()}`), { sessionId, uid: uid(), percent, updatedAt: serverTimestamp() }),
+  deleteSpot: (sessionId) => deleteDoc(doc(db, 'progress', `${sessionId}_${uid()}`)),
 
   watchThreads: (count, cb, onError) => onSnapshot(query(collection(db, 'threads'), orderBy('lastActivityAt', 'desc'), limit(count)),
     (s) => cb(s.docs.map((d) => asThread(d.id, d.data()))), onError),

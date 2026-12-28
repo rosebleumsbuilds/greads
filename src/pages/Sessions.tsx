@@ -15,6 +15,7 @@ import { CoverPicker, Credit, useCovers } from './Challenge';
 import { PlacePicker } from './MapPage';
 import { GuideLink } from './Guide';
 import { NextBookNews } from './NextBook';
+import { Progress } from './Progress';
 
 export const directions = (s: Pick<Session, 'venue' | 'address' | 'lat' | 'lng'>) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
 
@@ -47,6 +48,7 @@ export function Sessions() {
         </div>
       </section>
       <NextBookNews />
+      {next && <Progress key={next.id} session={next} />}
       <div className="couch floor"><img src={sofa} alt="" width={1340} height={640} loading="lazy" /></div>
       <div className="cafe back-room">
         {(isLeader || later.length > 0) && <div className="page">

@@ -415,3 +415,33 @@ test('members suggest cafes and say they’d go, only as themselves', async () =
   await deleteDoc(at(leader, 'pour'));
   await deleteDoc(at(leader, 'kettle'));
 });
+
+test('members save their own reading spot until the session ends, and a new book clears them', async () => {
+  const at = (v, sessionId, uid = v.uid) => doc(v.db, 'progress', `${sessionId}_${uid}`);
+  const spot = (uid, sessionId, percent = 40, over = {}) => ({ sessionId, uid, percent, updatedAt: serverTimestamp(), ...over });
+  const spots = async (id) => (await getDocs(query(collection(ana.db, 'progress'), where('sessionId', '==', id)))).size;
+  await setDoc(doc(leader.db, 'sessions', 'reading'), session({ book: 'Middlmarch', author: 'George Eliot' }));
+  await setDoc(at(ana, 'reading'), spot(ana.uid, 'reading'));
+  await setDoc(at(ana, 'reading'), spot(ana.uid, 'reading', 100));
+  await setDoc(at(leader, 'reading'), spot(leader.uid, 'reading', 0));
+  for (const bad of [-1, 101, 5.5, '50', null]) await denied(setDoc(at(ana, 'reading'), spot(ana.uid, 'reading', bad)));
+  await denied(setDoc(at(ana, 'reading'), spot(ana.uid, 'reading', 40, { extra: 1 })));
+  await denied(setDoc(at(ana, 'reading', leader.uid), spot(leader.uid, 'reading')));
+  await denied(setDoc(doc(ana.db, 'progress', 'second'), spot(ana.uid, 'reading')));
+  await denied(setDoc(at(ana, 'nov'), spot(ana.uid, 'nov')));
+  await denied(setDoc(at(outsider, 'reading'), spot(outsider.uid, 'reading')));
+  await denied(getDocs(collection(outsider.db, 'progress')));
+  await denied(deleteDoc(at(leader, 'reading', ana.uid)));
+
+  const threadTitle = (title) => until(async () => (await bookThreads()).some((d) => d.data().title === title), `the ${title} thread`);
+  await updateDoc(doc(leader.db, 'sessions', 'reading'), { book: 'Middlemarch' });
+  await threadTitle('Middlemarch');
+  assert.equal(await spots('reading'), 2, 'fixing a typo keeps everyone’s spot');
+  await updateDoc(doc(leader.db, 'sessions', 'reading'), { book: 'Dracula', author: 'Bram Stoker' });
+  await until(async () => (await spots('reading')) === 0, 'the spots to clear');
+  await setDoc(at(ana, 'reading'), spot(ana.uid, 'reading'));
+  await deleteDoc(at(ana, 'reading'));
+  await setDoc(at(ana, 'reading'), spot(ana.uid, 'reading'));
+  await deleteDoc(doc(leader.db, 'sessions', 'reading'));
+  await until(async () => (await spots('reading')) === 0, 'progress cleanup');
+});

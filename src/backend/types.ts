@@ -35,6 +35,9 @@ export interface Question { id: string; text: string; authorId: string; createdA
 /** What a member thought of a club book. `stars` is 1 to 5, or null when they didn't finish it. */
 export interface Review { id: string; sessionId: string; uid: string; stars: number | null; text: string; updatedAt: number }
 
+/** How far a member is through a session's book, from 0 to 100. */
+export interface Spot { sessionId: string; uid: string; percent: number; updatedAt: number }
+
 export interface Photo { id: string; authorId: string; createdAt: number }
 /** `photos` is whether Google Drive is connected too. */
 export interface CalendarSettings { connected: boolean; photos: boolean; error: string | null }
@@ -89,6 +92,11 @@ export interface Backend {
   saveReview(sessionId: string, stars: number | null, text: string): Promise<void>;
   /** Your own, or anyone's for leaders. */
   deleteReview(id: string): Promise<void>;
+
+  watchSpots(sessionId: string, cb: (s: Spot[]) => void, onError: OnError): Stop;
+  /** Your own. Works until the session ends. */
+  saveSpot(sessionId: string, percent: number): Promise<void>;
+  deleteSpot(sessionId: string): Promise<void>;
 
   watchThreads(count: number, cb: (t: Thread[]) => void, onError: OnError): Stop;
   watchThread(id: string, cb: (t: Thread | null) => void, onError: OnError): Stop;

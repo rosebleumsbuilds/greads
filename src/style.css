@@ -106,6 +106,18 @@ dialog::backdrop { background: #0b2630cc; }
 .poster h1 { font: 800 clamp(27px, 5vw, 44px)/1.08 var(--display); color: var(--wine); margin: 0; }
 .poster .script { font: 700 clamp(20px, 3vw, 26px)/1.2 var(--hand); color: #1f5876; margin: 4px 0; }
 .poster .problem { color: #9c1f1f; }
+.progress { padding: 26px 14px 34px; }
+.progress .card { max-width: 900px; margin: 0 auto; background: var(--cream); color: var(--navy); border: 12px solid var(--wood-dark); border-radius: 34px; padding: 22px 28px 26px; box-shadow: 0 8px 18px #0b263033; }
+.progress h2 { margin: 0; color: var(--wine); font-size: clamp(24px, 4vw, 34px); } .progress p { margin: 4px 0; } .progress .problem { color: #9c1f1f; }
+.track { --who: 64px; --row: 92px; margin-top: 14px; } .track ul { position: relative; margin: 0 32px; }
+.track li { position: absolute; width: var(--who); margin-left: calc(var(--who) / -2); text-align: center; font-size: 15px; line-height: 1.1; transition: left .5s; }
+.track li span, .track li b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .track .avatar { margin: 4px auto 0; } .track .me .avatar { outline: 4px solid var(--gold); }
+.board { height: 16px; border-radius: 4px; background: var(--wood); box-shadow: inset 0 -5px 0 var(--wood-dark); position: relative; }
+.ends { display: flex; justify-content: space-between; font-size: 15px; color: #43626b; margin-top: 4px; }
+.mine { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 14px; padding-top: 16px; border-top: 2px solid #d9c9a4; }
+.mine label { flex: 1 1 260px; display: flex; gap: 12px; align-items: center; } .mine label span { flex: none; } .mine output { flex: none; width: 66px; font: 800 24px/1 var(--display); text-align: right; }
+.mine input { flex: 1; min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--wine); color-scheme: light; cursor: pointer; } .mine input:focus { outline: 0; } .mine input:focus-visible { outline: 3px solid var(--navy); }
+.mine button { background-color: var(--wine); } .mine .quiet { color: var(--wine); } .mine button:focus-visible { outline-color: var(--navy); }
 .couch { padding: 0 12px 24px; } .couch img { width: min(760px, 100%); height: auto; margin: 0 auto; }
 .back-room { --stand: 74px; } .back-room .page { padding-bottom: 20px; }
 .tables { display: flex; justify-content: center; gap: 2%; padding: 28px 12px 10px; } .tables img { width: min(46%, 380px); height: auto; }
@@ -309,7 +321,8 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
   .hero-in > a .cover { width: 100px; rotate: 4deg; padding: 14px 8px 0 16px; } .hero-in > a .cover strong { font-size: 14px; } .hero-in > a .cover span { display: none; } .hero-in > a .jacket { width: 100px; rotate: 4deg; }
   .hero-in > a + .marquee { padding-right: 116px; }
   .scene { flex-wrap: wrap; margin-top: 18px; padding: 0 6px 10px; } .scene .bar { width: 100%; order: 0; margin: 0; } .scene .bar ~ img { width: 50%; margin-top: -6px; }
+  .progress .card { border-width: 9px; border-radius: 26px; padding: 18px 14px 20px; } .track { --who: 44px; --row: 84px; } .track ul { margin: 0 22px; } .track li { font-size: 14px; } .track .avatar { width: 44px !important; height: 44px !important; }
   .back-room { --stand: 40px; } .tables img { width: 49%; }
   .gate-form { margin: 0 auto; padding-top: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { button:hover:not(:disabled), .button:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .track li { transition: none; } button:hover:not(:disabled), .button:hover { transform: none; } }

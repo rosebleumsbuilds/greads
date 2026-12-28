@@ -392,6 +392,14 @@ async function finishRound(session) {
 
 const bookKey = (s) => `${s.book}|${s.author}`.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}|]+/gu, '');
 
+const samePart = (a, b) => bookKey({ book: a, author: '' }) === bookKey({ book: b, author: '' });
+
+/** Deletes what members saved about a session. */
+async function clearFor(name, sessionId) {
+  const { docs } = await db.collection(name).where('sessionId', '==', sessionId).get();
+  await Promise.all(docs.map((d) => d.ref.delete()));
+}
+
 /** A thread is only cleared away while nobody has written in it, in the comments or the question box. */
 const isUnused = async (thread, get = (q) => q.get()) =>
   thread.data()?.commentCount === 0 && (await get(thread.ref.collection('questions').limit(1))).empty;
@@ -443,6 +451,9 @@ export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', s
   const session = (await db.doc(`sessions/${id}`).get()).data();
   if (session) {
     if (!event.data.before.exists) await finishRound(session);
+    // A new title and author mean a different book, so everyone starts again. Fixing a typo in one of them doesn't.
+    const [before, after] = [event.data.before.data(), event.data.after.data()];
+    if (before && after && !samePart(before.book, after.book) && !samePart(before.author, after.author)) await clearFor('progress', id);
     const threadOf = async () => (await db.doc(`sessionSync/${id}`).get()).data()?.threadId;
     const was = await threadOf();
     await syncBookThread(id, session);
@@ -461,8 +472,7 @@ export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', s
   // The app forgets the photos, but the files stay in the leader's Drive.
   const photos = await db.collection(`sessions/${id}/photos`).listDocuments();
   await Promise.all(photos.map((p) => p.delete()));
-  const reviews = await db.collection('reviews').where('sessionId', '==', id).get();
-  await Promise.all(reviews.docs.map((r) => r.ref.delete()));
+  await Promise.all(['reviews', 'progress'].map((c) => clearFor(c, id)));
   // The book thread stays if anyone has written in it or another session uses it.
   if (sync?.threadId) {
     const shared = await db.collection('sessionSync').where('threadId', '==', sync.threadId).limit(1).get();
