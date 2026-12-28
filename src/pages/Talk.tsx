@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Comment, Reactions, Thread } from '../backend/types';
 import { SpoilerInput, Spoilers, withoutSpoilers } from '../spoilers';
-import { Author, Avatar, Confirm, Cover, Empty, Field, Loading, Problem, ago, submit, useAction, useClub, useLive } from '../ui';
+import { Author, Avatar, Confirm, Cover, Empty, Field, Loading, Problem, TabTitle, ago, submit, useAction, useClub, useLive } from '../ui';
 import { MeetingGuide } from './Guide';
 
 const EMOJI: [string, string][] = [['❤️', 'Love'], ['👍', 'Like'], ['😂', 'Funny'], ['😮', 'Surprised'], ['😢', 'Sad'], ['📚', 'Adding to my list']];
@@ -15,7 +15,7 @@ export function Talk() {
   const { value, error } = useLive<Thread[]>((cb, err) => backend.watchThreads(count, cb, err), [count]);
   return (
     <div className="page narrow">
-      <div className="title-row"><h1>Talk</h1>{!writing && <button onClick={() => setWriting(true)}>Start a thread</button>}</div>
+      <div className="title-row"><TabTitle tab="talk" />{!writing && <button onClick={() => setWriting(true)}>Start a thread</button>}</div>
       {writing && <NewThread onCancel={() => setWriting(false)} />}
       <Problem>{error}</Problem>
       {!value && !error && <Loading />}

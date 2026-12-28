@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Book, ChallengeBooks } from '../backend/types';
 import { PROMPTS, YEAR } from '../challenge';
+import { TABS } from '../tabs';
 import { Confirm, Cover, Empty, Field, Loading, Problem, monthOf, submit, useAction, useClub, useLive } from '../ui';
 
 const useMyBooks = () => useLive<ChallengeBooks>((cb, err) => backend.watchChallenge(YEAR, cb, err), []);
@@ -23,15 +24,15 @@ export function BookCover({ book, look = false, size }: { book: Book; look?: boo
 
 export const Credit = () => <small className="credit">Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a></small>;
 
-/** The poster on the home page: twelve slots, each opening its prompt. */
-export function Challenge() {
+/** The poster: twelve slots, each opening its prompt. */
+export function ChallengePage() {
   const { value, error } = useMyBooks();
   const done = PROMPTS.filter((p) => value?.[p.id]).length;
   return (
-    <section className="challenge floor" aria-labelledby="challenge">
+    <section className="challenge floor">
       <div className="poster">
-        <h2 id="challenge">{YEAR} reading challenge</h2>
-        <p className="script">Read one book a month!</p>
+        <h1>{TABS.challenge.name}</h1>
+        <p className="script">{YEAR} reading challenge: read one book a month!</p>
         <p className="tally">{done === PROMPTS.length ? 'All 12 read. You did it!' : done ? `${done} of ${PROMPTS.length} read` : 'Tap a slot to see its prompt and add a book.'}</p>
         <Problem>{error}</Problem>
         <ul className="slots">{PROMPTS.map((p) => {
@@ -53,13 +54,12 @@ export function PromptPage() {
   const [draft, setDraft] = useState<Book | null>(null);
   const slot = useRef<HTMLElement>(null);
   const p = PROMPTS.find((x) => x.id === id);
-  if (!p) return <div className="page"><Empty title="This prompt isn’t here"><Link to="/">Back to the challenge</Link></Empty></div>;
+  if (!p) return <div className="page"><Empty title="This prompt isn’t here"><Link to="/challenge">Back to the challenge</Link></Empty></div>;
   const mine = value?.[id];
   const close = () => { setEditing(false); setDraft(null); };
   const add = async (b: Book) => {
     await backend.setChallengeBook(YEAR, id, b);
-    close(); nav('/');
-    setTimeout(() => document.getElementById('challenge')?.scrollIntoView({ block: 'start' }), 50);
+    close(); nav('/challenge');
   };
   const use = (b: Book) => {
     setDraft(b); setEditing(true);
@@ -67,7 +67,7 @@ export function PromptPage() {
   };
   return (
     <div className="page narrow">
-      <Link to="/" className="back">{YEAR} reading challenge</Link>
+      <Link to="/challenge" className="back">{YEAR} reading challenge</Link>
       <h1>A book {p.label[0].toLowerCase() + p.label.slice(1)}</h1>
       <p className="lead">{p.about}</p>
       <h2>Ask yourself</h2>

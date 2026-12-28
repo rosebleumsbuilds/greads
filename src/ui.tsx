@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { TABS } from './tabs';
 import { CAST } from './characters';
 import backend, { errorText } from '#backend';
 import type { Me, Profile, Session } from './backend/types';
@@ -108,6 +109,8 @@ export function Author({ uid }: { uid: string | null }) {
 }
 
 export const Problem = ({ children }: { children: ReactNode }) => (children ? <p className="problem" role="alert">{children}</p> : null);
+/** A page's witty name, with what it really is underneath. */
+export const TabTitle = ({ tab }: { tab: keyof typeof TABS }) => <h1 className="tab-title">{TABS[tab].name}<small>{TABS[tab].plain}</small></h1>;
 export const Loading = () => <p className="muted" role="status">Loading…</p>;
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h2>{title}</h2>{children}</div>;
 

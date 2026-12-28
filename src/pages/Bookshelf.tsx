@@ -4,7 +4,7 @@ import backend from '#backend';
 import type { Review, Session } from '../backend/types';
 import { readsOf, type Read } from '../shelf';
 import { SpoilerInput, Spoilers } from '../spoilers';
-import { Author, Avatar, Confirm, Empty, Loading, Problem, monthOf, submit, useAction, useClub, useLive } from '../ui';
+import { Author, Avatar, Confirm, Empty, Loading, Problem, TabTitle, dateOf, monthOf, submit, useAction, useClub, useLive } from '../ui';
 import { BookCover, Credit } from './Challenge';
 
 const MAX_REVIEW = 140;
@@ -29,8 +29,7 @@ export function BookshelfPage() {
   const years = [...new Set(reads?.map((r) => r.year))].reverse();
   return (
     <div className="cafe back-room library"><div className="page">
-      <Link to="/" className="back">Sessions</Link>
-      <h1>Club bookshelf</h1>
+      <TabTitle tab="shelf" />
       <p className="lead">Every book we’ve read, in the order we read them. Tap one to see what members thought, or to rate it yourself.</p>
       <Problem>{error}</Problem>
       {!reads || (!loaded && !error) ? <Loading /> : !reads.length ? <Empty title="The shelf is empty"><p>Books land here when their session ends.</p></Empty>
@@ -77,6 +76,7 @@ export function Reviews({ session }: { session: Session }) {
       {!loaded ? !error && <Loading /> : <>
         {read.ribbons.length > 0 && <p className="ribbons">{read.ribbons.map((x) => <b key={x} className={x === 'Highest rated' ? 'top-rated' : ''}>{x}</b>)}</p>}
         <p>{read.average === null ? 'No ratings yet.' : <><Average value={read.average} /> from {plural(read.ratings, 'rating')}.</>}{read.unfinished > 0 && ` ${read.unfinished} didn’t finish.`}</p>
+        {read.sessions.length > 1 && <p>We met about this book {read.sessions.length} times: {read.sessions.map((s, i) => <span key={s.id}>{i > 0 && '; '}{s.id === session.id ? dateOf(s) : <Link to={`/sessions/${s.id}`}>{dateOf(s)}</Link>}</span>)}.</p>}
         {(!mine || editing) && <ReviewForm key={mine?.id ?? 'new'} mine={mine} onSave={(stars, text) => backend.saveReview(mine?.sessionId ?? read.session.id, stars, text)} onDone={() => setEditing(false)} />}
         <ul className="comments">
           {mine && !editing && <Row r={mine}><button type="button" className="quiet" onClick={() => setEditing(true)}>Edit</button>

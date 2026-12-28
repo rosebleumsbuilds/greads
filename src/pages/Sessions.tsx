@@ -11,19 +11,17 @@ import romance from '../assets/cafe/romance.webp';
 import sofa from '../assets/cafe/sofa.webp';
 import villains from '../assets/cafe/villains.webp';
 import { Reviews, SessionCover } from './Bookshelf';
-import { Challenge, CoverPicker, Credit, useCovers } from './Challenge';
+import { CoverPicker, Credit, useCovers } from './Challenge';
 import { PlacePicker } from './MapPage';
 import { GuideLink } from './Guide';
 import { NextBookNews } from './NextBook';
 
-const RECENT = 6; // books on the home page's shelf
 const directions = (s: Session) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
 
 export function Sessions() {
   const { sessions, isLeader } = useClub();
   if (!sessions) return <Loading />;
   const upcoming = sessions.filter((s) => s.endsAt >= Date.now()).reverse();
-  const past = sessions.filter((s) => s.endsAt < Date.now());
   const [next, ...later] = upcoming;
   return (
     <>
@@ -49,14 +47,13 @@ export function Sessions() {
         </div>
       </section>
       <NextBookNews />
-      <Challenge />
       <div className="couch floor"><img src={sofa} alt="" width={1340} height={640} loading="lazy" /></div>
       <div className="cafe back-room">
         <div className="page">
-          {isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}
           {later.length > 0 && <><h2>Later</h2><SessionList items={later} /></>}
-          <h2>Books we’ve read</h2>
-          {past.length ? <><SessionList items={past.slice(0, RECENT)} /><Link className="button outline" to="/shelf">See the whole bookshelf</Link></> : <p className="muted">Finished sessions are kept here and on the map.</p>}
+          <h2>Where we’ve met</h2>
+          <p>Every cafe we’ve read in is on the map, with photos from each session.</p>
+          <div className="row">{isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}<Link className="button outline" to="/map">Open the map</Link></div>
         </div>
         <div className="tables"><img src={heroes} alt="" width={700} height={630} loading="lazy" /><img src={villains} alt="" width={700} height={630} loading="lazy" /></div>
       </div>

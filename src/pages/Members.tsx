@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Profile } from '../backend/types';
 import { CHARACTERS } from '../characters';
-import { Avatar, Cover, Empty, Field, Loading, Problem, forgetAvatar, submit, toJpeg, useAction, useClub } from '../ui';
+import { Avatar, Cover, Empty, Field, Loading, Problem, TabTitle, forgetAvatar, submit, toJpeg, useAction, useClub } from '../ui';
 
 export function Members() {
   const { profiles, me } = useClub();
@@ -12,7 +12,7 @@ export function Members() {
   const mine = profiles.find((p) => p.uid === me.uid);
   return (
     <div className="page">
-      <h1>Members</h1>
+      <TabTitle tab="members" />
       {mine && !mine.bio && !mine.genre && !mine.topBooks.length && <p className="note">Your profile is empty. <Link to="/me">Tell everyone what you like to read</Link>.</p>}
       <ul className="people">{sorted.map((p) => (
         <li key={p.uid}><Link to={`/members/${p.uid}`}><Avatar profile={p} size={72} /><div><strong>{p.displayName}{p.uid === me.uid && ' (you)'}</strong><span>{p.genre || `@${p.username}`}</span></div></Link></li>))}</ul>

@@ -103,6 +103,7 @@ greads/
 | `main.tsx` | Starts the app, and holds the menu and the list of pages |
 | `ui.tsx` | Shared pieces: avatars, book covers, form fields, dates, photo shrinking |
 | `style.css` | All the styling, including dark mode |
+| `tabs.ts` | The menu's tabs and their names |
 | `challenge.ts` | The reading challenge's year, prompts, guide questions and suggested books |
 | `shelf.ts` | Works out each book's average rating and which books win the ribbons |
 | `guide.ts` | The questions asked at every meeting |
@@ -112,7 +113,7 @@ greads/
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
 | `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
 | `pages/Bookshelf.tsx` | The bookshelf, and the ratings and reviews on a book's session page |
-| `pages/Challenge.tsx` | The challenge on the home page, and a page for each prompt |
+| `pages/Challenge.tsx` | The reading challenge, and a page for each prompt |
 | `pages/NextBook.tsx` | Book suggestions, votes, and the randomizer that draws who chooses |
 | `pages/MapPage.tsx` | The session map, and the cafe search used when adding a session |
 | `pages/Talk.tsx` | Discussion threads, comments and reactions |

@@ -58,6 +58,7 @@ export function MapPage() {
               <Link to={`/sessions/${s.id}`}>See the session and all its photos</Link>
             </article>))}
         </> : <>
+          <Link to="/" className="back">Home</Link>
           <h1>Where we’ve met</h1>
           <ul className="places">{spots.map((s) => <li key={s.key}><button onClick={() => setSelected(s.key)}><strong>{s.venue}</strong><span>{s.sessions.map((x) => x.book).join(', ')}</span></button></li>)}</ul>
         </>}

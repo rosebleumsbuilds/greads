@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import backend from '#backend';
 import { plain } from '../backend/books';
 import type { Book, NextBook, Profile, Suggestion } from '../backend/types';
-import { Author, Avatar, Confirm, Field, Loading, Problem, monthOf, useAction, useClub, useLive } from '../ui';
+import { Author, Avatar, Confirm, Field, Loading, Problem, TabTitle, monthOf, useAction, useClub, useLive } from '../ui';
 import { BookCover, BookForm, Credit, credit } from './Challenge';
 
 const useNextBook = () => useLive<NextBook>((cb, err) => backend.watchNextBook(cb, err), []);
@@ -41,7 +41,7 @@ export function NextBookPage() {
   };
   return (
     <div className="page narrow">
-      <h1>Next book</h1>
+      <TabTitle tab="next" />
       <p className="lead">Suggest a book and vote for every one you’d like to read. One member, drawn at random, sees the votes and makes the final choice.</p>
       <Problem>{next.error}</Problem>
       {next.value ? <Draw next={next.value} /> : !next.error && <Loading />}
