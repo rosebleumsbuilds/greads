@@ -8,7 +8,7 @@ import { Confirm, Cover, Empty, Field, Loading, Problem, monthOf, submit, useAct
 const useMyBooks = () => useLive<ChallengeBooks>((cb, err) => backend.watchChallenge(YEAR, cb, err), []);
 export const credit = (b: Book) => [b.author, b.year && `(${b.year})`].filter(Boolean).join(' ');
 
-/** The real cover, or a felt one when there isn't any. `look` searches for a missing cover. */
+/** The real cover, or a drawn one when there isn't any. `look` searches for a missing cover. */
 export function BookCover({ book, look = false }: { book: Book; look?: boolean }) {
   const [cover, setCover] = useState(book.cover);
   const [broken, setBroken] = useState(false);
@@ -28,7 +28,7 @@ export function Challenge() {
   const { value, error } = useMyBooks();
   const done = PROMPTS.filter((p) => value?.[p.id]).length;
   return (
-    <section className="challenge" aria-labelledby="challenge">
+    <section className="challenge floor" aria-labelledby="challenge">
       <div className="poster">
         <h2 id="challenge">{YEAR} reading challenge</h2>
         <p className="script">Read one book a month!</p>
@@ -97,7 +97,7 @@ export function BookForm({ start, clubBooks = false, save, onSave, onCancel, chi
   const [author, setAuthor] = useState(start?.author ?? '');
   const [matches, setMatches] = useState<Book[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [pick, setPick] = useState(0); // -1 is the felt cover
+  const [pick, setPick] = useState(0); // -1 is the drawn cover
   const { busy, error, run } = useAction();
   const t = title.trim(), a = author.trim();
 
@@ -127,7 +127,7 @@ export function BookForm({ start, clubBooks = false, save, onSave, onCancel, chi
         {!matches ? <p className="muted" role="status">Looking for the cover…</p> : <>
           <p className="muted" role="status">{failed ? 'The cover search isn’t answering, so we made you one.' : matches.length ? clubBooks ? 'Tap the one you read.' : 'Tap the one you mean.' : 'No cover found, so we made you one. Check the spelling to search again.'}</p>
           <div className="jackets">{matches.map((b, i) => <button key={b.cover} type="button" aria-pressed={pick === i} aria-label={`Cover ${i + 1}: ${b.title}, ${credit(b)}`} onClick={() => setPick(i)}><BookCover book={b} /></button>)}
-            <button type="button" aria-pressed={pick === -1 || !matches.length} aria-label="Felt cover" onClick={() => setPick(-1)}><Cover title={t} author={a} /></button></div></>}
+            <button type="button" aria-pressed={pick === -1 || !matches.length} aria-label="Drawn cover" onClick={() => setPick(-1)}><Cover title={t} author={a} /></button></div></>}
       </fieldset>}
       {children}
       <Problem>{error}</Problem>

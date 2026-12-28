@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import backend from '#backend';
+import bar from '../assets/cafe/counter.webp';
 import logo from '../assets/logo-full.webp';
 import type { Me } from '../backend/types';
 import { Field, Problem, submit, useAction } from '../ui';
@@ -9,9 +10,10 @@ type Mode = 'signin' | 'register' | 'link' | 'forgot' | 'sent-link' | 'sent-rese
 function Gate({ children }: { children: React.ReactNode }) {
   return (
     <div className="gate">
-      <div className="gate-art">
+      <div className="gate-art cafe">
         <h1><img src={logo} alt="GReads" /></h1>
         <p className="marquee"><span>One book a month</span><span>One good cafe</span></p>
+        <img src={bar} alt="" width={1380} height={644} />
       </div>
       <main className="gate-form">{children}</main>
     </div>

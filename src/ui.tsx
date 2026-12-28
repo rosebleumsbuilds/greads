@@ -56,17 +56,17 @@ export function ago(ms: number) {
 
 // ------------------------------------------------------------------ pieces
 
-// Felt colours: background, cut-out.
+// Cover colours: background, picture.
 const COVERS = [['#a94c31', '#ffe9c4'], ['#83ced1', '#5f1f2b'], ['#235f86', '#ffe3b0'], ['#782c39', '#ffd0b5'], ['#875020', '#ffe9c4'], ['#5a5a24', '#ffe9a8']];
 const hash = (t: string) => [...t.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-/** A felt book: each title always gets the same colours and cut-outs. */
+/** A drawn cover: each title always gets the same colours and picture. */
 export function Cover({ title, author, size = 'm' }: { title: string; author?: string; size?: 's' | 'm' | 'l' }) {
   const h = hash(title);
   const [bg, fg] = COVERS[h % COVERS.length];
   const art = (h >>> 4) % 5;
   return (
-    <div className={`cover felt ${size}${title.length > 26 ? ' long' : ''}`} style={{ background: bg, color: fg }} aria-hidden="true">
+    <div className={`cover ${size}${title.length > 26 ? ' long' : ''}`} style={{ background: bg, color: fg }} aria-hidden="true">
       <svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMax slice" fill="currentColor">
         {art === 0 && <><circle cx="50" cy="34" r="20" /><path d="M0 48q14-9 27 0t27 0 27 0 27 0v20H0z" opacity=".55" /><path d="m84 8 2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1zM14 12l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" /></>}
         {art === 1 && <><path d="M0 60 30 14 60 60z" /><path d="M42 60 74 24 106 60z" opacity=".6" /><path d="m30 14 8 13-8-3-8 3z" fill="#fffaf0" /></>}

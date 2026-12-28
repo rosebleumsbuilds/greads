@@ -1,11 +1,12 @@
 import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, MemoryRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import '@fontsource/chelsea-market/latin-400.css';
-import '@fontsource/patrick-hand/latin-400.css';
-import '@fontsource/patrick-hand/latin-ext-400.css';
-import '@fontsource/londrina-solid/latin-400.css';
-import '@fontsource/sacramento/latin-400.css';
+import '@fontsource/baloo-2/latin-500.css';
+import '@fontsource/baloo-2/latin-700.css';
+import '@fontsource/baloo-2/latin-ext-500.css';
+import '@fontsource/baloo-2/latin-ext-700.css';
+import '@fontsource/grandstander/latin-800.css';
+import '@fontsource/grandstander/latin-ext-800.css';
 import './style.css';
 import logo from './assets/logo.webp';
 import backend from '#backend';

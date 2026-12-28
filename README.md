@@ -139,8 +139,7 @@ greads/
 | `tests/backend.test.js` | Tests for the server and the database rules |
 | `tests/fake-google.js` | A stand-in for Google Calendar and Drive, so tests never contact the real ones |
 | `tests/helpers.js` | Shared test helpers |
-| `art/scene.html` | Draws the scenery and textures |
-| `art/render.mjs` | Saves that artwork as image files (needs Chrome and `playwright-core`) |
+| `art/cafe.cjs` | Draws the cafe counter, tables and sofa from cut-out pictures of the characters (needs Playwright and Pillow) |
 | `art/genres.py` | Sculpts and renders the 42 genre characters (needs `pip install bpy pillow`) |
 | `art/characters.py` | The clay shapes, faces and lighting that `genres.py` builds on |
 | `art/chewy.ttf` | The font on the POW! character |

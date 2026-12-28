@@ -3,6 +3,13 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { CalendarSettings, Photo, Session, SessionEdit, SessionSync } from '../backend/types';
 import { Confirm, Cover, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
+import bar from '../assets/cafe/counter.webp';
+import heroes from '../assets/cafe/heroes.webp';
+import lamp from '../assets/cafe/lamp.webp';
+import logoTable from '../assets/cafe/logo.webp';
+import romance from '../assets/cafe/romance.webp';
+import sofa from '../assets/cafe/sofa.webp';
+import villains from '../assets/cafe/villains.webp';
 import { Challenge } from './Challenge';
 import { PlacePicker } from './MapPage';
 import { GuideLink } from './Guide';
@@ -18,7 +25,8 @@ export function Sessions() {
   const [next, ...later] = upcoming;
   return (
     <>
-      <section className="hero">
+      <section className="hero cafe">
+        <img className="lamp" src={lamp} alt="" width={208} height={480} /><img className="lamp" src={lamp} alt="" width={208} height={480} />
         {next ? (
           <div className="hero-in">
             <Link to={`/sessions/${next.id}`} aria-label={`Details for ${next.book}`}><Cover title={next.book} author={next.author} size="l" /></Link>
@@ -33,14 +41,22 @@ export function Sessions() {
         ) : (
           <div className="hero-in"><div className="marquee"><h1>No session planned yet</h1><p>{isLeader ? 'Add the next book, date and cafe, and everyone gets an invite.' : 'The next book will show up here, and in your calendar.'}</p></div></div>
         )}
+        <div className="scene">
+          <img className="bar" src={bar} alt="The GReads cafe, where the genre characters read and talk over coffee" width={1380} height={644} />
+          <img src={logoTable} alt="" width={680} height={620} /><img src={romance} alt="" width={680} height={620} />
+        </div>
       </section>
       <NextBookNews />
       <Challenge />
-      <div className="page">
-        {isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}
-        {later.length > 0 && <><h2>Later</h2><SessionList items={later} /></>}
-        <h2>Books we’ve read</h2>
-        {past.length ? <SessionList items={past} /> : <p className="muted">Finished sessions are kept here and on the map.</p>}
+      <div className="couch floor"><img src={sofa} alt="" width={1340} height={640} loading="lazy" /></div>
+      <div className="cafe back-room">
+        <div className="page">
+          {isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}
+          {later.length > 0 && <><h2>Later</h2><SessionList items={later} /></>}
+          <h2>Books we’ve read</h2>
+          {past.length ? <SessionList items={past} /> : <p className="muted">Finished sessions are kept here and on the map.</p>}
+        </div>
+        <div className="tables"><img src={heroes} alt="" width={700} height={630} loading="lazy" /><img src={villains} alt="" width={700} height={630} loading="lazy" /></div>
       </div>
     </>
   );
