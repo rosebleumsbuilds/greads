@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import backend from '#backend';
 import bar from '../assets/cafe/counter.webp';
 import logo from '../assets/logo-full.webp';
@@ -17,6 +18,27 @@ function Gate({ children }: { children: React.ReactNode }) {
       </div>
       <main className="gate-form">{children}</main>
     </div>
+  );
+}
+
+const Agree = () => (
+  <label className="agree"><input required type="checkbox" /><span>I’ve read and accept the <Link to="/terms">Terms and Conditions</Link> and <Link to="/privacy">Privacy Policy</Link>.</span></label>
+);
+
+/** For members who joined before there were terms. Everyone else accepts them on the way in. */
+export function AcceptTerms() {
+  const { busy, error, run } = useAction();
+  return (
+    <Gate>
+      <form onSubmit={submit(() => run(() => backend.acceptTerms()))}>
+        <h2>Before you come in</h2>
+        <p>GReads now has terms and a privacy policy. Please read and accept them to carry on. You only need to do this once.</p>
+        <Agree />
+        <Problem>{error}</Problem>
+        <button className="wide" disabled={busy}>Accept and continue</button>
+        <button type="button" className="quiet" onClick={() => backend.signOut()}>Sign out</button>
+      </form>
+    </Gate>
   );
 }
 
@@ -61,7 +83,7 @@ export function SignIn() {
         </form>
       )}
       {mode === 'register' && (
-        <form onSubmit={submit(() => run(() => backend.register({ email, username, displayName: displayName.trim(), password })))}>
+        <form onSubmit={submit(() => run(() => backend.register({ email, username, displayName: displayName.trim(), password, acceptedTerms: true })))}>
           <h2>Ask to join</h2>
           <p className="muted">You’ll verify your email, then the book club leader approves you.</p>
           <Field label="Your name"><input required maxLength={60} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
@@ -70,6 +92,7 @@ export function SignIn() {
           </Field>
           <Field label="Email" hint="Session invites go here"><input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           <Field label="Password" hint="At least 10 characters"><input required type="password" minLength={10} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Agree />
           <Problem>{error}</Problem>
           <button className="wide" disabled={busy}>Create account</button>
           <div className="links"><button type="button" onClick={() => go('link')}>Join by email link instead, without a password</button></div>
@@ -136,13 +159,14 @@ export function Waiting({ me }: { me: Me }) {
   if (!me.account) {
     return (
       <Gate>
-        <form onSubmit={submit(() => run(async () => { await backend.chooseUsername({ username, displayName: displayName.trim() }); }))}>
+        <form onSubmit={submit(() => run(async () => { await backend.chooseUsername({ username, displayName: displayName.trim(), acceptedTerms: true }); }))}>
           <h2>Choose your username</h2>
           <p className="muted">Signed in as {me.email}. The book club leader approves you next.</p>
           <Field label="Your name"><input required maxLength={60} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
           <Field label="Username" hint="3 to 20 letters, numbers, dots or underscores">
             <input required pattern="[A-Za-z0-9_.]{3,20}" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
           </Field>
+          <Agree />
           <Problem>{error}</Problem>
           <button className="wide" disabled={busy}>Ask to join</button>
           {leave}

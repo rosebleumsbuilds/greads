@@ -35,7 +35,7 @@ export const PASSWORD = 'a-long-password';
 export async function signUp(name, { verified = true } = {}) {
   const v = visitor();
   const email = `${name}@example.com`;
-  await v.call('register', { username: name, displayName: name, email, password: PASSWORD });
+  await v.call('register', { username: name, displayName: name, email, password: PASSWORD, acceptedTerms: true });
   await signInWithEmailAndPassword(v.auth, email, PASSWORD);
   if (verified) { await verify(v); await v.call('requestMembership'); }
   v.uid = v.auth.currentUser.uid;

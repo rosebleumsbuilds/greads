@@ -1,6 +1,6 @@
 export type Status = 'unverified' | 'pending' | 'approved' | 'rejected';
 
-export interface Account { uid: string; email: string; username: string; displayName: string; status: Status; role: 'member' | 'admin' }
+export interface Account { uid: string; email: string; username: string; displayName: string; status: Status; role: 'member' | 'admin'; /** Missing until they accept the terms. */ termsAcceptedAt?: unknown }
 /** Signed-in person. `account` is null until they choose a username. */
 export interface Me { uid: string; email: string; emailVerified: boolean; name: string; account: Account | null }
 
@@ -58,14 +58,16 @@ type OnError = (e: Error) => void;
 
 export interface Backend {
   watchMe(cb: (me: Me | null) => void): Stop;
-  register(p: { email: string; username: string; displayName: string; password: string }): Promise<void>;
+  register(p: { email: string; username: string; displayName: string; password: string; acceptedTerms: true }): Promise<void>;
   signIn(identifier: string, password: string): Promise<void>;
   signInWithGoogle(): Promise<void>;
   sendSignInLink(email: string): Promise<void>;
   isSignInLink(): boolean;
   /** Finishes an emailed link. Returns false when the email address is needed because the link was opened on another device. */
   finishSignInLink(email?: string): Promise<boolean>;
-  chooseUsername(p: { username: string; displayName: string }): Promise<void>;
+  chooseUsername(p: { username: string; displayName: string; acceptedTerms: true }): Promise<void>;
+  /** Saved once, for good. */
+  acceptTerms(): Promise<void>;
   resendVerification(): Promise<void>;
   /** Re-checks whether the email has been verified yet. */
   refresh(): Promise<void>;

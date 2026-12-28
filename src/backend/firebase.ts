@@ -86,6 +86,7 @@ const backend: Backend = {
     return true;
   },
   async chooseUsername(p) { await call('chooseUsername', p); },
+  async acceptTerms() { await call('acceptTerms'); },
   async resendVerification() { await sendEmailVerification(auth.currentUser!, { url: location.origin }); },
   refresh: advance,
   async resetPassword(email) { await sendPasswordResetEmail(auth, email.trim()); },

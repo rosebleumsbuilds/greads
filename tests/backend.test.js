@@ -5,7 +5,7 @@ import {
 } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { startFakeGoogle } from './fake-google.js';
-import { signUp, visitor, until, denied, closeAll, verify, PASSWORD } from './helpers.js';
+import { signUp, visitor, until, denied, closeAll, verify, PASSWORD, PROJECT } from './helpers.js';
 
 let google, leader, ana, outsider;
 const jpeg = 'data:image/jpeg;base64,/9j/4AAQ';
@@ -39,11 +39,12 @@ test('the leader is approved after verifying the configured email, and not befor
 
 test('usernames are unique whatever the capitals, and bad input is refused', async () => {
   const v = visitor();
-  const good = { username: 'someone', displayName: 'S', email: 's@example.com', password: PASSWORD };
+  const good = { username: 'someone', displayName: 'S', email: 's@example.com', password: PASSWORD, acceptedTerms: true };
   await assert.rejects(v.call('register', { ...good, username: 'LEADER' }), /taken/);
   await assert.rejects(v.call('register', { ...good, email: 'leader@example.com' }), /already has an account/);
   await assert.rejects(v.call('register', { ...good, password: 'short' }), /at least 10/);
   await assert.rejects(v.call('register', { ...good, username: '../x' }), /Usernames are/);
+  await assert.rejects(v.call('register', { ...good, acceptedTerms: undefined }), /Accept the Terms/);
 });
 
 test('a verified newcomer waits for approval and can see nothing meanwhile', async () => {
@@ -67,6 +68,25 @@ test('the leader approves, and an unverified person cannot be approved', async (
   assert.ok(!JSON.stringify(docs.map((d) => d.data())).includes('@'), 'profiles must not contain emails');
   outsider = await signUp('outsider', { verified: false });
   await assert.rejects(leader.call('reviewMember', { uid: outsider.uid, action: 'approve' }), /verified/);
+});
+
+test('a member from before there were terms accepts them once before seeing anything', async () => {
+  const saved = async () => (await getDoc(doc(ana.db, 'users', ana.uid))).data().termsAcceptedAt;
+  // The emulator lets its owner past the rules, which is how an older account is made here.
+  const url = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/users/${ana.uid}?updateMask.fieldPaths=termsAcceptedAt`;
+  const res = await fetch(url, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: '{"fields":{}}' });
+  assert.equal(res.status, 200);
+  assert.equal(await saved(), undefined);
+  await denied(getDocs(collection(ana.db, 'sessions')));
+  await denied(ana.call('getPhoto', { sessionId: 'x', photoId: 'x' }));
+  await denied(updateDoc(doc(ana.db, 'users', ana.uid), { termsAcceptedAt: serverTimestamp() }));
+  await denied(visitor().call('acceptTerms'));
+
+  await ana.call('acceptTerms');
+  const first = await saved();
+  await getDocs(collection(ana.db, 'sessions'));
+  await ana.call('acceptTerms');
+  assert.ok(first.isEqual(await saved()), 'the first acceptance is kept');
 });
 
 test('signing in by username works, hides emails, and locks after repeated failures', async () => {

@@ -13,7 +13,7 @@ import backend from '#backend';
 import type { Account, Me, Profile, Session } from './backend/types';
 import { TABS } from './tabs';
 import { Avatar, ClubContext, Problem, forgetAvatar, useLive } from './ui';
-import { FinishLink, SignIn, Waiting } from './pages/SignIn';
+import { AcceptTerms, FinishLink, SignIn, Waiting } from './pages/SignIn';
 import { SessionForm, forgetPhotos, SessionPage, Sessions } from './pages/Sessions';
 import { ChallengePage, PromptPage } from './pages/Challenge';
 import { BookshelfPage } from './pages/Bookshelf';
@@ -22,16 +22,29 @@ import { NextBookPage } from './pages/NextBook';
 import { Talk, ThreadPage } from './pages/Talk';
 import { EditProfile, MemberPage, Members } from './pages/Members';
 import { Admin } from './pages/Admin';
+import { Footer, PrivacyPage, TermsPage } from './pages/Legal';
 
 function App() {
   const [me, setMe] = useState<Me | null | undefined>();
   const [link, setLink] = useState(() => backend.isSignInLink());
   useEffect(() => backend.watchMe(setMe), []);
+  const { pathname } = useLocation();
   if (link) return <FinishLink onDone={() => { history.replaceState(null, '', '/'); setLink(false); }} />;
-  if (me === undefined) return <p className="muted splash" role="status">Opening GReads…</p>;
-  if (!me) return <SignIn />;
-  if (me.account?.status !== 'approved') return <Waiting me={me} />;
-  return <ClubApp key={me.uid} me={me} />;
+  const account = me?.account;
+  if (me && account?.status === 'approved' && account.termsAcceptedAt) return <><ClubApp key={me.uid} me={me} /><Footer /></>;
+  // Anyone can read these two pages, signed in or not.
+  const legal = pathname === '/privacy' ? <PrivacyPage /> : pathname === '/terms' ? <TermsPage /> : null;
+  if (me === undefined && !legal) return <p className="muted splash" role="status">Opening GReads…</p>;
+  return (
+    <>
+      {legal && <><header className="top"><Link to="/" className="logo"><img src={logo} alt="GReads" width={712} height={240} /></Link></header><main>{legal}</main></>}
+      {/* Only hidden, so a half-filled form is still there after reading the terms. */}
+      <div hidden={!!legal}>
+        {me === null ? <SignIn /> : me && (account && !account.termsAcceptedAt && account.status !== 'rejected' ? <AcceptTerms /> : <Waiting me={me} />)}
+      </div>
+      <Footer />
+    </>
+  );
 }
 
 function ClubApp({ me }: { me: Me }) {
@@ -70,6 +83,8 @@ function ClubApp({ me }: { me: Me }) {
           <Route path="/members" element={<Members />} />
           <Route path="/members/:uid" element={<MemberPage />} />
           <Route path="/me" element={<EditProfile />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

@@ -46,6 +46,8 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
   characters: a girl, a guy and a creature for each of 14 genres. Only approved members can see them.
 - **2027 reading challenge.** Twelve prompts, each with guide questions and suggested books. Members fill
   a slot with a club book or their own, and only they can see their challenge.
+- **Privacy policy and terms.** Anyone can read them from the bottom of every page. Members accept them once,
+  when they join.
 - **Leader's desk.** Leaders approve or remove members, name other leaders, and connect Google.
 
 ## Built with
@@ -125,6 +127,7 @@ greads/
 | `pages/Guide.tsx` | The meeting guide and question box at the top of a book's thread |
 | `pages/Members.tsx` | Member list, profiles and profile editing |
 | `pages/Admin.tsx` | The leader's desk |
+| `pages/Legal.tsx` | The Privacy Policy, the Terms and Conditions, and the links at the bottom of every page |
 | `backend/types.ts` | The data types, and the list of everything a backend must do |
 | `backend/firebase.ts` | The live backend, which talks to Firebase |
 | `backend/demo.ts` | The preview backend, with sample data held in memory |
@@ -188,12 +191,16 @@ A few things to know before you edit:
 - **Changing the challenge year** means updating `YEAR` in `src/challenge.ts` and the year in
   `firestore.rules`. Prompt labels can change, but their ids can't, because members' books are saved
   under them.
+- **Collecting or sharing something new?** Update the Privacy Policy in `src/pages/Legal.tsx`, and its date, in
+  the same pull request.
 - **Never commit secrets or members' details.** Git already ignores the `.env` files that setup creates.
 
 If you find a security problem, please don't post the details in a public issue. Contact
 [@rosebleumsbuilds](https://github.com/rosebleumsbuilds) privately instead.
 
 ## Privacy
+
+The app's Privacy Policy is in [`src/pages/Legal.tsx`](src/pages/Legal.tsx). In short:
 
 - Profiles, sessions, photos, discussions, ratings, reviews, reading progress, meeting questions, book and cafe suggestions, and votes are visible only to approved members.
 - Members' email addresses are visible only to leaders, and calendar invites hide the guest list.

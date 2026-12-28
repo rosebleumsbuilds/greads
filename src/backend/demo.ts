@@ -8,7 +8,7 @@ const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const id = () => Math.random().toString(36).slice(2, 10);
 
 const person = (uid: string, displayName: string, status: Account['status'] = 'approved', role: Account['role'] = 'member'): Account =>
-  ({ uid, displayName, username: uid, email: `${uid}@example.com`, status, role });
+  ({ uid, displayName, username: uid, email: `${uid}@example.com`, status, role, termsAcceptedAt: uid === 'mika' ? null : 1 }); // Mika shows what earlier members see
 
 const s = {
   me: 'rose',
@@ -146,7 +146,7 @@ const backend: Backend = {
   },
   async signInWithGoogle() { s.me = 'mika'; changed(); },
   async sendSignInLink() {}, isSignInLink: () => false, async finishSignInLink() { return true; },
-  async chooseUsername() {}, async resendVerification() {},
+  async chooseUsername() {}, async acceptTerms() { find(s.me)!.termsAcceptedAt = 1; changed(); }, async resendVerification() {},
   async refresh() {}, async resetPassword() {},
   async signOut() { s.me = ''; changed(); },
   watchProfiles: (cb) => watch(active, cb),

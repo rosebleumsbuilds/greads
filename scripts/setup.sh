@@ -25,6 +25,12 @@ ADMIN_EMAIL=$(ask 'Your email (this account becomes the leader)' "$(saved functi
 CLIENT_ID=$(ask 'Google OAuth client ID' "$(saved functions/.env GOOGLE_CLIENT_ID)")
 [[ "$CLIENT_ID" == *.apps.googleusercontent.com ]] || stop 'The client ID ends in .apps.googleusercontent.com.'
 read -r -s -p 'Google OAuth client secret (hidden; press Enter to keep the saved one): ' CLIENT_SECRET; echo
+# These two appear on the public Privacy Policy and Terms pages, so they are asked for here and never kept in the code.
+LEADER_NAME=$(ask 'Name to show as the person running the club (public, on the privacy policy)' "$(saved .env.production VITE_LEADER_NAME)")
+CONTACT_EMAIL=$(ask 'Contact email for privacy questions (public, so not necessarily your own)' "$(saved .env.production VITE_CONTACT_EMAIL)")
+[ -n "$LEADER_NAME" ] || stop 'The privacy policy needs to say who runs the club. A first name or a club name is fine.'
+[[ "$CONTACT_EMAIL" == *@*.* ]] || stop 'The privacy policy needs a contact email.'
+[[ "$LEADER_NAME$CONTACT_EMAIL" != *[\#\$\"\\\`]* ]] || stop 'Leave out these characters from the name and contact email: # $ " \ `'
 REGION=$(sed -n "s/.*REGION = '\(.*\)'.*/\1/p" functions/region.js)
 URL="https://$PROJECT.web.app"
 
@@ -66,6 +72,8 @@ VITE_FIREBASE_PROJECT_ID=$PROJECT
 VITE_FIREBASE_APP_ID=$APP_ID
 VITE_GOOGLE_MAPS_KEY=$MAPS_KEY
 VITE_REGION=$REGION
+VITE_LEADER_NAME=$LEADER_NAME
+VITE_CONTACT_EMAIL=$CONTACT_EMAIL
 ENV
 cat > functions/.env <<ENV
 ADMIN_EMAIL=$ADMIN_EMAIL
@@ -88,4 +96,6 @@ publish() { $FB deploy --project "$PROJECT" --only firestore,functions,hosting -
 publish || { say 'Google is still preparing the project. Trying again in 90 seconds.'; sleep 90; publish; }
 
 say "Done. Open $URL"
+echo "Privacy policy: $URL/privacy"
+echo "Terms: $URL/terms"
 echo 'Ask to join with your own email first. Once you verify it, you are the leader.'

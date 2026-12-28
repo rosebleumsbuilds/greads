@@ -81,10 +81,23 @@ This lets the app send invites and save photos from your Google account.
    | Your email | The address you will join with. **This account becomes the leader** |
    | Google OAuth client ID | The client ID from step 3 |
    | Google OAuth client secret | The secret from step 3. Nothing shows as you paste it |
+   | Name to show | Who runs the club, such as your first name. **Anyone can see it** on the Privacy Policy and Terms pages |
+   | Contact email | Where people can send privacy questions. **Anyone can see it**, so you may want a separate address for the club |
 
 The script turns on the Google services, creates the database and the Maps key, builds the app and
 publishes it. The first time takes several minutes. It finishes by printing your app's address:
 `https://YOUR-PROJECT-ID.web.app`.
+
+4. Read the pages at `/privacy` and `/terms` on your new address, and check that you agree with them. They are
+   written in `src/pages/Legal.tsx`, and they promise things on your behalf, such as deleting someone's
+   information within 30 days of being asked.
+5. Give Google the same pages. Open [Branding](https://console.cloud.google.com/auth/branding) and fill in:
+
+   | Google asks for | Enter |
+   | --- | --- |
+   | Application home page | `https://YOUR-PROJECT-ID.web.app` |
+   | Application privacy policy link | `https://YOUR-PROJECT-ID.web.app/privacy` |
+   | Application terms of service link | `https://YOUR-PROJECT-ID.web.app/terms` |
 
 ## 5. Become the leader
 
@@ -125,6 +138,9 @@ bash scripts/setup.sh
 
 Enter the project ID again if it isn't already filled in. The script remembers your other answers, so press
 Enter to keep each one, including the secret. Members' data isn't touched.
+
+If your app was online before it had terms, the script asks two new questions, and each member is asked to
+accept the terms once, the next time they open the app.
 
 If the `greads` folder is gone, because Google clears Cloud Shell files after long inactivity, repeat step 4.
 

@@ -11,7 +11,8 @@ service cloud.firestore {
       return request.auth != null
         && request.auth.token.email_verified == true
         && exists(/databases/$(database)/documents/users/$(uid()))
-        && account().status == 'approved';
+        && account().status == 'approved'
+        && account().get('termsAcceptedAt', null) != null;
     }
     function isLeader() { return isMember() && account().role == 'admin'; }
 

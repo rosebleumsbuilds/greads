@@ -48,6 +48,10 @@ function cleanEmail(value) {
   return email;
 }
 
+function checkAccepted(data) {
+  if (data?.acceptedTerms !== true) fail('failed-precondition', 'Accept the Terms and Conditions and Privacy Policy first. If you don’t see them, refresh this page.');
+}
+
 /** Reserves the username and creates the account record in one step, so two people can't take the same name. */
 async function createAccount({ uid, email, username, displayName }) {
   await db.runTransaction(async (tx) => {
@@ -57,12 +61,14 @@ async function createAccount({ uid, email, username, displayName }) {
     if (name.exists) fail('already-exists', 'That username is taken. Try another.');
     tx.set(nameRef, { uid });
     tx.set(user(uid), {
-      email, username, displayName, status: 'unverified', role: 'member', createdAt: FieldValue.serverTimestamp(),
+      email, username, displayName, status: 'unverified', role: 'member',
+      createdAt: FieldValue.serverTimestamp(), termsAcceptedAt: FieldValue.serverTimestamp(),
     });
   });
 }
 
 export const register = onCall(async ({ data }) => {
+  checkAccepted(data);
   const username = cleanUsername(data?.username);
   const displayName = cleanName(data?.displayName);
   const email = cleanEmail(data?.email);
@@ -86,11 +92,23 @@ export const register = onCall(async ({ data }) => {
 /** For people who arrive by Google or an emailed link and still need a username. */
 export const chooseUsername = onCall(async ({ data, auth }) => {
   if (!auth?.token.email) fail('unauthenticated', 'Sign in first.');
+  checkAccepted(data);
   await createAccount({
     uid: auth.uid, email: auth.token.email.toLowerCase(),
     username: cleanUsername(data?.username), displayName: cleanName(data?.displayName),
   });
   if (auth.token.email_verified) await advance(auth);
+  return { ok: true };
+});
+
+/** For accounts made before there were terms. The first acceptance is the one that's kept. */
+export const acceptTerms = onCall(async ({ auth }) => {
+  if (!auth) fail('unauthenticated', 'Sign in first.');
+  await db.runTransaction(async (tx) => {
+    const account = await tx.get(user(auth.uid));
+    if (!account.exists) fail('not-found', 'Choose a username first.');
+    if (!account.data().termsAcceptedAt) tx.update(account.ref, { termsAcceptedAt: FieldValue.serverTimestamp() });
+  });
   return { ok: true };
 });
 
@@ -149,7 +167,7 @@ export const reviewMember = onCall(async ({ data, auth }) => {
 
 async function requireLeader(auth) {
   const account = auth?.token.email_verified && (await user(auth.uid).get()).data();
-  if (!account || account.status !== 'approved' || account.role !== 'admin') fail('permission-denied', 'Only the book club leader can do that.');
+  if (!account || account.status !== 'approved' || account.role !== 'admin' || !account.termsAcceptedAt) fail('permission-denied', 'Only the book club leader can do that.');
 }
 
 // ---------------------------------------------------------- username sign-in
@@ -291,7 +309,7 @@ const photoOptions = { secrets: [GOOGLE_CLIENT_SECRET], memory: '512MiB', concur
 
 async function requireMember(auth) {
   const account = auth?.token.email_verified && (await user(auth.uid).get()).data();
-  if (!account || account.status !== 'approved') fail('permission-denied', 'Only members can do that.');
+  if (!account || account.status !== 'approved' || !account.termsAcceptedAt) fail('permission-denied', 'Only members can do that.');
   return account;
 }
 function checkId(value) {
