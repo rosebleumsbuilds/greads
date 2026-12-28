@@ -6,6 +6,7 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
       { "source": "/oauth/calendar", "function": { "functionId": "calendarCallback", "region": "asia-southeast1" } },
+      { "source": "/hooks/calendar", "function": { "functionId": "calendarChanged", "region": "asia-southeast1" } },
       { "source": "**", "destination": "/index.html" }
     ],
     "headers": [

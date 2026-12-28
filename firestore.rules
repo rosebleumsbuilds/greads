@@ -111,6 +111,19 @@ service cloud.firestore {
       match /photos/{photoId} { allow read: if isMember(); }
     }
 
+    // Replies come from Google Calendar, so only the functions write them.
+    match /replies/{id} { allow read: if isMember(); }
+
+    // Who came, recorded by a leader once the session has started.
+    match /attendance/{id} {
+      allow read: if isMember();
+      allow create, update: if isLeader()
+        && request.resource.data.keys().hasOnly(['present', 'savedAt'])
+        && request.resource.data.present is list && request.resource.data.present.size() <= 300
+        && request.resource.data.savedAt == request.time
+        && get(/databases/$(database)/documents/sessions/$(id)).data.startsAt <= request.time;
+    }
+
     match /threads/{id} {
       allow read: if isMember();
       allow create: if isMember()

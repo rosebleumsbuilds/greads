@@ -4,7 +4,7 @@ import {
   doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, deleteField, collection, query, where, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { startFakeGoogle } from './fake-google.js';
+import { startFakeGoogle, touched } from './fake-google.js';
 import { signUp, visitor, until, denied, closeAll, verify, PASSWORD } from './helpers.js';
 
 let google, leader, ana, outsider;
@@ -150,6 +150,56 @@ test('someone approved later is invited, replies survive, and removal withdraws 
   await denied(getDoc(doc(ana.db, 'profiles', ben.uid)));
 });
 
+const replies = async (v, id) => (await getDoc(doc(v.db, 'replies', id))).data()?.byMember;
+/** Google's alert that something in the club calendar changed. */
+const alert = (over = {}) => {
+  const { id, token } = google.state.channels.at(-1);
+  return fetch('http://127.0.0.1:5001/demo-greads/asia-southeast1/calendarChanged', {
+    method: 'POST', headers: { 'X-Goog-Channel-ID': id, 'X-Goog-Channel-Token': token, 'X-Goog-Resource-State': 'exists', ...over },
+  });
+};
+const answer = (name, responseStatus) => {
+  const [id, event] = [...google.events].find(([, e]) => e.summary === 'GReads: Piranesi');
+  google.events.set(id, touched({ ...event, attendees: event.attendees.map((a) => (a.email.startsWith(name) ? { ...a, responseStatus } : a)) }));
+};
+
+test('replies in Google Calendar show up for members, by member and never by email', async () => {
+  assert.equal(google.state.channels.length, 1, 'connecting twice asks for alerts once');
+  assert.equal(google.state.channels[0].address, 'http://127.0.0.1:5000/hooks/calendar');
+  await until(async () => (await replies(ana, 'jan'))?.[ana.uid] === 'yes', 'the reply given earlier');
+  assert.deepEqual(await replies(ana, 'jan'), { [ana.uid]: 'yes', [leader.uid]: 'none' });
+
+  answer('leader', 'declined'); answer('ana', 'tentative');
+  assert.equal((await alert({ 'X-Goog-Channel-Token': 'forged' })).status, 204);
+  assert.equal((await replies(ana, 'jan'))[ana.uid], 'yes', 'a forged alert does nothing');
+  assert.equal((await alert()).status, 204);
+  assert.deepEqual(await replies(ana, 'jan'), { [ana.uid]: 'maybe', [leader.uid]: 'no' });
+
+  assert.ok(!JSON.stringify((await getDoc(doc(ana.db, 'replies', 'jan'))).data()).includes('@'));
+  await denied(getDoc(doc(outsider.db, 'replies', 'jan')));
+  await denied(setDoc(doc(ana.db, 'replies', 'jan'), { byMember: { [ana.uid]: 'yes' } }));
+  await denied(setDoc(doc(leader.db, 'replies', 'jan'), { byMember: {} }));
+});
+
+test('the regular check catches replies Google sent no alert for, and renews the alerts before they run out', async () => {
+  Object.assign(process.env, { FUNCTIONS_EMULATOR: 'true', FAKE_GOOGLE_URL: 'http://127.0.0.1:9555', APP_URL: 'http://127.0.0.1:5000', GOOGLE_CLIENT_ID: 'demo', GOOGLE_CLIENT_SECRET: 'demo' });
+  const { checkReplies } = await import('../functions/index.js');
+  const { credentialsRef } = await import('../functions/calendar.js');
+  const [first] = google.state.channels;
+  answer('leader', 'accepted');
+  await checkReplies.run({});
+  assert.equal((await replies(ana, 'jan'))[leader.uid], 'yes');
+  assert.deepEqual(google.state.channels, [first], 'alerts with days left are kept');
+
+  await credentialsRef().update({ 'channel.expiresAt': Date.now() + 864e5 });
+  await checkReplies.run({});
+  assert.equal(google.state.channels.length, 1, 'the old alerts are stopped');
+  assert.notEqual(google.state.channels[0].id, first.id);
+  answer('leader', 'declined');
+  assert.equal((await alert()).status, 204);
+  assert.equal((await replies(ana, 'jan'))[leader.uid], 'no', 'the new alerts work');
+});
+
 const bookThreads = async () => (await getDocs(query(collection(ana.db, 'threads'), where('kind', '==', 'book')))).docs;
 
 test('each book gets exactly one thread, shared between its sessions', async () => {
@@ -169,6 +219,19 @@ test('a past session is recorded without inviting anyone', async () => {
   await setDoc(doc(leader.db, 'sessions', 'nov'), session({ book: 'Kindred', startsAt: Timestamp.fromMillis(past), endsAt: Timestamp.fromMillis(past + 72e5) }));
   await until(async () => (await getDoc(doc(leader.db, 'sessionSync', 'nov'))).data()?.calendar === 'past', 'past state');
   assert.deepEqual(guests('Kindred'), []);
+});
+
+test('a leader records who came once the session has started, and members can see it', async () => {
+  const sheet = (v, id = 'nov') => doc(v.db, 'attendance', id);
+  const came = (...present) => ({ present, savedAt: serverTimestamp() });
+  await setDoc(sheet(leader), came(ana.uid));
+  await setDoc(sheet(leader), came(ana.uid, leader.uid));
+  assert.deepEqual((await getDoc(sheet(ana))).data().present, [ana.uid, leader.uid]);
+  await denied(setDoc(sheet(ana), came(ana.uid)));
+  await denied(setDoc(sheet(leader, 'jan'), came(ana.uid)));
+  await denied(setDoc(sheet(leader, 'missing'), came(ana.uid)));
+  await denied(setDoc(sheet(leader), { ...came(), extra: 1 }));
+  await denied(getDoc(sheet(outsider)));
 });
 
 const driveFiles = () => [...google.state.files.values()];
@@ -223,6 +286,7 @@ test('cancelling a session cancels the event and removes its unused thread', asy
   await deleteDoc(doc(leader.db, 'sessions', 'feb'));
   await until(() => events().find((e) => e.summary === 'GReads: Emma')?.status === 'cancelled', 'the cancellation');
   await until(async () => !(await bookThreads()).some((d) => d.data().title === 'Emma'), 'thread removal');
+  assert.equal(await replies(ana, 'feb'), undefined);
 });
 
 test('members post, comment and react, but only as themselves', async () => {

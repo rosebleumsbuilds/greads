@@ -1,6 +1,6 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
 import { PROMPTS } from '../challenge';
-import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Session, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Reply, Session, SessionSync, Suggestion, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -41,6 +41,11 @@ const s = {
   calendar: { connected: true, photos: true, error: null } as CalendarSettings,
   suggestions: [] as Suggestion[],
   nextBook: { pickerId: null, pick: null } as NextBook,
+  replies: {
+    s1: { rose: 'yes', theo: 'yes', 'jo.reads': 'maybe', paperback_pia: 'no', mika: 'none' },
+    s2: { rose: 'yes', mika: 'yes', 'jo.reads': 'yes', theo: 'maybe', paperback_pia: 'none' },
+  } as Record<string, Record<string, Reply>>,
+  attendance: { s3: ['rose', 'mika', 'jo.reads', 'theo'], s4: ['rose', 'paperback_pia', 'mika', 'jo.reads', 'theo'] } as Record<string, string[]>,
   sync: { s1: { calendar: 'sent', invited: 5 } } as Record<string, SessionSync>,
 };
 for (const x of s.sessions) {
@@ -110,6 +115,8 @@ const watch = <T,>(read: () => T, cb: (v: T) => void) => {
   const run = () => cb(read()); listeners.add(run); queueMicrotask(run); return () => { listeners.delete(run); };
 };
 const sessionsOf = (t: Thread) => (t.kind === 'book' ? s.sessions.filter((x) => plain(x.book) === plain(t.title)) : []);
+/** Everyone in the club is invited, and anyone new hasn't answered yet. */
+const invite = (sid: string) => { s.replies[sid] = Object.fromEntries(active().map((p) => [p.uid, s.replies[sid]?.[p.uid] ?? 'none'])); };
 const find = (uid: string) => s.accounts.find((a) => a.uid === uid);
 const active = () => s.profiles.filter((p) => find(p.uid)?.status === 'approved').map((p) => ({ ...p }));
 
@@ -144,6 +151,7 @@ const backend: Backend = {
     s.sessions = [...s.sessions.filter((x) => x.id !== sid), saved];
     if (!s.threads.some((t) => t.kind === 'book' && t.title === e.book)) s.threads.push({ id: `t-${saved.id}-${id()}`, kind: 'book', title: e.book, bookAuthor: e.author, body: '', authorId: null, createdAt: Date.now(), lastActivityAt: Date.now(), commentCount: 0, reactions: {} });
     s.sync[saved.id] = e.endsAt < Date.now() ? { calendar: 'past' } : { calendar: 'sent', invited: active().length };
+    if (e.endsAt >= Date.now()) invite(saved.id);
     if (!sid && s.nextBook.pick && plain(s.nextBook.pick.title) === plain(e.book)) {
       s.suggestions = s.suggestions.filter((x) => x.id !== s.nextBook.pick!.id); s.nextBook = { pickerId: null, pick: null };
     }
@@ -154,6 +162,9 @@ const backend: Backend = {
   async getPhoto(sid, pid) { return s.photos[sid]?.find((p) => p.id === pid)?.jpeg ?? null; },
   async addPhoto(sid, jpeg) { (s.photos[sid] ??= []).push({ id: id(), authorId: s.me, createdAt: Date.now(), jpeg }); changed(); },
   async deletePhoto(sid, pid) { s.photos[sid] = s.photos[sid].filter((p) => p.id !== pid); changed(); },
+  watchReplies: (sid, cb) => watch(() => (s.replies[sid] ? { ...s.replies[sid] } : null), cb),
+  watchAttendance: (sid, cb) => watch(() => s.attendance[sid] ?? null, cb),
+  async saveAttendance(sid, uids) { s.attendance[sid] = uids; changed(); },
   watchThreads: (n, cb) => watch(() => [...s.threads].sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, n), cb),
   watchThread: (tid, cb) => watch(() => { const t = s.threads.find((x) => x.id === tid); return t ? { ...t, pickerIds: sessionsOf(t).flatMap((x) => x.selectedById ?? []) } : null; }, cb),
   watchComments: (tid, n, cb) => watch(() => (s.comments[tid] ?? []).slice(-n), cb),
@@ -196,6 +207,7 @@ const backend: Backend = {
     if (action === 'reject') { a.status = 'rejected'; a.role = 'member'; }
     if (action === 'makeLeader') a.role = 'admin'; if (action === 'makeMember') a.role = 'member';
     for (const x of Object.values(s.sync)) if (x.calendar === 'sent') x.invited = active().length;
+    for (const x of s.sessions) if (x.endsAt >= Date.now()) invite(x.id);
     changed();
   },
   watchCalendar: (cb) => watch(() => ({ ...s.calendar }), cb),

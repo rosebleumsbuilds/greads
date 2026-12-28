@@ -1,10 +1,12 @@
 import { randomBytes, randomInt } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { setGlobalOptions, logger } from 'firebase-functions';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/https';
 import { onDocumentWritten, onDocumentCreated, onDocumentDeleted } from 'firebase-functions/firestore';
+import { onSchedule } from 'firebase-functions/scheduler';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import * as calendar from './calendar.js';
 import * as drive from './drive.js';
@@ -230,6 +232,7 @@ export const calendarCallback = onRequest({ secrets: [GOOGLE_CLIENT_SECRET] }, a
     const photos = allowed.includes(drive.DRIVE_SCOPE);
     await calendar.connect({ refreshToken: token.refresh_token, accessToken: token.access_token, photos });
     await syncUpcoming();
+    await keepWatching();
     return done(photos ? 'connected' : 'nophotos');
   } catch (e) {
     logger.error('Calendar connection failed', e);
@@ -263,8 +266,9 @@ async function syncInvites(id) {
   try {
     const members = await db.collection('users').where('status', '==', 'approved').get();
     const emails = members.docs.map((d) => d.data().email).sort();
-    await calendar.upsertEvent({ ...google(), sessionId: id, session, emails, link: `${APP_URL.value()}/sessions/${id}` });
+    const event = await calendar.upsertEvent({ ...google(), sessionId: id, session, emails, link: `${APP_URL.value()}/sessions/${id}` });
     await ref.set({ calendar: 'sent', invited: emails.length, error: null, syncedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await saveReplies(id, event, members.docs);
   } catch (e) {
     if (e instanceof calendar.NotConnected) return void (await ref.set({ calendar: 'not_connected' }, { merge: true }));
     logger.error(`Invites for session ${id} failed`, e);
@@ -272,15 +276,74 @@ async function syncInvites(id) {
   }
 }
 
+const upcomingSessions = async () => (await db.collection('sessions').where('endsAt', '>', Timestamp.now()).get()).docs;
+
 async function syncUpcoming() {
-  const upcoming = await db.collection('sessions').where('endsAt', '>', Timestamp.now()).get();
-  for (const s of upcoming.docs) await syncInvites(s.id);
+  for (const s of await upcomingSessions()) await syncInvites(s.id);
 }
 
 export const onMembershipChanged = onDocumentWritten({ document: 'users/{uid}', secrets: [GOOGLE_CLIENT_SECRET] }, async (event) => {
   const was = event.data.before.data()?.status === 'approved';
   const is = event.data.after.data()?.status === 'approved';
   if (was !== is) await syncUpcoming();
+});
+
+// ------------------------------------------------------------------- replies
+
+const REPLY = { accepted: 'yes', declined: 'no', tentative: 'maybe' };
+
+/** Copies the guests' answers from a calendar event to where members can see them, by member instead of by email. */
+async function saveReplies(id, event, members) {
+  const answers = new Map(event.attendees?.map((a) => [a.email.toLowerCase(), REPLY[a.responseStatus] ?? 'none']));
+  const byMember = Object.fromEntries(members.flatMap((m) => {
+    const reply = answers.get(m.data().email.toLowerCase());
+    return reply ? [[m.id, reply]] : [];
+  }));
+  const ref = db.doc(`replies/${id}`);
+  const replies = { byMember, eventUpdated: event.updated ?? null };
+  await db.runTransaction(async (tx) => {
+    const [session, saved] = await Promise.all([tx.get(db.doc(`sessions/${id}`)), tx.get(ref)]);
+    // Two alerts can overlap, so an older copy of the event never replaces a newer one.
+    if (!session.exists || Date.parse(saved.data()?.eventUpdated) > Date.parse(event.updated)) return;
+    if (isDeepStrictEqual(saved.data(), replies)) return;
+    tx.set(ref, replies);
+  });
+}
+
+/** Reads every upcoming session's replies from Google Calendar. */
+async function pullReplies(sessions) {
+  const events = new Map((await calendar.upcomingEvents(google())).map((e) => [e.id, e]));
+  const members = (await db.collection('users').where('status', '==', 'approved').get()).docs;
+  for (const s of sessions) {
+    const event = events.get(calendar.eventIdFor(s.id));
+    if (event) await saveReplies(s.id, event, members);
+  }
+}
+
+/** Without alerts, replies still arrive through checkReplies, so a problem here never gets in the way. */
+async function keepWatching() {
+  try { await calendar.keepWatching({ ...google(), address: `${APP_URL.value()}/hooks/calendar` }); }
+  catch (e) { if (!isDisconnected(e)) logger.error('Google Calendar alerts couldn’t be turned on', e); }
+}
+const isDisconnected = (e) => e instanceof calendar.NotConnected || e.code === 'invalid_grant';
+
+/** Google calls this when something in the club calendar changes, such as a guest's reply. */
+export const calendarChanged = onRequest({ secrets: [GOOGLE_CLIENT_SECRET] }, async (req, res) => {
+  if (await calendar.isOurAlert(req.get('X-Goog-Channel-ID'), req.get('X-Goog-Channel-Token'))) {
+    try { await pullReplies(await upcomingSessions()); }
+    catch (e) {
+      if (!isDisconnected(e)) { logger.error('Reading replies failed', e); return void res.status(503).end(); } // Google tries again
+    }
+  }
+  res.status(204).end();
+});
+
+/** Google says some alerts get lost, so this catches up on any that did and keeps the alerts going. */
+export const checkReplies = onSchedule({ schedule: 'every 15 minutes', secrets: [GOOGLE_CLIENT_SECRET] }, async () => {
+  const sessions = await upcomingSessions();
+  if (!sessions.length) return;
+  await keepWatching();
+  try { await pullReplies(sessions); } catch (e) { if (!isDisconnected(e)) throw e; }
 });
 
 // -------------------------------------------------------------------- photos
@@ -457,7 +520,7 @@ export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', s
     try { await calendar.cancelEvent({ ...google(), sessionId: id }); }
     catch (e) { logger.error(`Cancelling invites for session ${id} failed`, e); }
   }
-  await syncRef.delete();
+  await Promise.all([syncRef, db.doc(`replies/${id}`), db.doc(`attendance/${id}`)].map((ref) => ref.delete()));
   // The app forgets the photos, but the files stay in the leader's Drive.
   const photos = await db.collection(`sessions/${id}/photos`).listDocuments();
   await Promise.all(photos.map((p) => p.delete()));

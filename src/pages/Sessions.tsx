@@ -6,6 +6,7 @@ import { Confirm, Cover, Empty, Field, Loading, Problem, dateOf, monthOf, shortD
 import { Challenge } from './Challenge';
 import { PlacePicker } from './MapPage';
 import { GuideLink } from './Guide';
+import { WhoCame, WhosComing } from './Attendance';
 import { NextBookNews } from './NextBook';
 
 const directions = (s: Session) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
@@ -139,6 +140,7 @@ export function SessionPage() {
         <dt>Venue</dt><dd>{s.venue}{s.address && <><br />{s.address}</>}<br /><a href={directions(s)} target="_blank" rel="noreferrer">Open in Google Maps</a></dd>
         {s.details && <><dt>Details</dt><dd className="prose">{s.details}</dd></>}
       </dl>
+      {s.startsAt > Date.now() ? <WhosComing s={s} /> : <WhoCame key={s.id} s={s} />}
       <GuideLink sessionId={s.id} />
       <Album s={s} />
       {isLeader && <>

@@ -107,6 +107,7 @@ The automated tests use a stand-in for Google, so check the real thing before yo
 
 1. Have your friend ask to join, then approve them from **Leader**.
 2. Add an upcoming session with a cafe. The invite should reach their calendar.
+   Have them answer it. Their reply should show on the session's page within 15 minutes, and usually sooner.
 3. Add a past session and have them add a photo. It should appear in the app, and in the
    **GReads Book Club photos** folder in your Drive.
 4. Open the map and check that the past session's pin is there.
@@ -138,6 +139,7 @@ If the `greads` folder is gone, because Google clears Cloud Shell files after lo
 | Google says `redirect_uri_mismatch` | The address in step 3 must match exactly, including `/oauth/calendar` |
 | Google sign-in or the emailed link doesn't work | Check that all the sign-in methods in step 2 are on |
 | Invites stop after a week | Choose **Publish app** in step 3, then connect Google again from **Leader** |
+| Replies don't show on a session's page | Wait 15 minutes. Check that **Leader** says Google is connected, and that the member answered from the email address they joined with |
 | Members can't add photos | Connect Google again from **Leader** and tick the Drive box |
 | The map doesn't load | Check that billing is active. The Maps key works only on your `web.app` and `firebaseapp.com` addresses |
 

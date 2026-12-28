@@ -4,6 +4,7 @@
       { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "ASCENDING" } ] }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "replies", "fieldPath": "byMember", "indexes": [] },
     { "collectionGroup": "suggestions", "fieldPath": "votes", "indexes": [] },
     { "collectionGroup": "avatars", "fieldPath": "data", "indexes": [] },
     { "collectionGroup": "threads", "fieldPath": "reactions", "indexes": [] },

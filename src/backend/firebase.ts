@@ -113,6 +113,10 @@ const backend: Backend = {
   async addPhoto(sessionId, jpeg) { await call('addPhoto', { sessionId, jpeg }); },
   async deletePhoto(sessionId, photoId) { await call('deletePhoto', { sessionId, photoId }); },
 
+  watchReplies: (id, cb, onError) => onSnapshot(doc(db, 'replies', id), (d) => cb(d.data()?.byMember ?? null), onError),
+  watchAttendance: (id, cb, onError) => onSnapshot(doc(db, 'attendance', id), (d) => cb(d.data()?.present ?? null), onError),
+  saveAttendance: (id, present) => setDoc(doc(db, 'attendance', id), { present, savedAt: serverTimestamp() }),
+
   watchThreads: (count, cb, onError) => onSnapshot(query(collection(db, 'threads'), orderBy('lastActivityAt', 'desc'), limit(count)),
     (s) => cb(s.docs.map((d) => asThread(d.id, d.data()))), onError),
   watchThread: (id, cb, onError) => onSnapshot(doc(db, 'threads', id), (d) => cb(d.exists() ? asThread(d.id, d.data()) : null), onError),

@@ -15,6 +15,8 @@ export interface SessionEdit {
   venue: string; address: string; lat: number | null; lng: number | null; details: string;
 }
 export interface Session extends SessionEdit { id: string }
+/** A member's answer to the Google Calendar invite. */
+export type Reply = 'yes' | 'maybe' | 'no' | 'none';
 export interface SessionSync {
   calendar?: 'sent' | 'not_connected' | 'failed' | 'past'; invited?: number; error?: string | null;
 }
@@ -76,6 +78,13 @@ export interface Backend {
   getPhoto(sessionId: string, photoId: string): Promise<string | null>;
   addPhoto(sessionId: string, jpeg: string): Promise<void>;
   deletePhoto(sessionId: string, photoId: string): Promise<void>;
+
+  /** Answers from Google Calendar, by uid. Null until the invites have gone out. */
+  watchReplies(sessionId: string, cb: (r: Record<string, Reply> | null) => void, onError: OnError): Stop;
+  /** The uids of everyone who came, or null if nobody has recorded it. */
+  watchAttendance(sessionId: string, cb: (uids: string[] | null) => void, onError: OnError): Stop;
+  /** Leaders only, once the session has started. */
+  saveAttendance(sessionId: string, uids: string[]): Promise<void>;
 
   watchThreads(count: number, cb: (t: Thread[]) => void, onError: OnError): Stop;
   watchThread(id: string, cb: (t: Thread | null) => void, onError: OnError): Stop;
