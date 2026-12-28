@@ -2,7 +2,8 @@
 // Google Books fills in what it lacks. Only a short reference to a cover is ever saved, never the picture.
 import type { Book } from './types';
 
-const plain = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
+/** A title or name without its capitals, spaces and punctuation, for comparing. */
+export const plain = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 const ask = async (url: string) => { const r = await fetch(url, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(`Book search: ${r.status}`); return r.json(); };
 
 async function openLibrary(title: string, author: string): Promise<Book[]> {

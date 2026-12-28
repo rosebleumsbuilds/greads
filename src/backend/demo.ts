@@ -1,6 +1,6 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
 import { PROMPTS } from '../challenge';
-import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Session, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Review, Session, SessionSync, Suggestion, Thread } from './types';
 
 const DAY = 864e5;
 const at = (days: number, hour: number) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d.getTime(); };
@@ -32,6 +32,7 @@ const s = {
   ].map(([sid, book, author, selectedBy, days, venue, lat, lng, details]) => ({
     id: sid, book, author, selectedBy, selectedById: { 'Theo Lim': 'theo', 'Mika Tan': 'mika', 'Jo Alvarez': 'jo.reads', 'Pia Cruz': 'paperback_pia' }[selectedBy as string], startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', lat, lng, details,
   })) as Session[],
+  reviews: [] as Review[],
   threads: [] as Thread[],
   comments: {} as Record<string, Comment[]>,
   questions: {} as Record<string, Question[]>,
@@ -68,6 +69,13 @@ ask('t-s1', 'paperback_pia', 'Did you need to like games to like this book?', fa
 ask('t-s2', 'mika', 'Would you leave the House?', true);
 ask('t-s2', 'jo.reads', 'What do the statues mean to Piranesi?', false);
 ask('t-s2', 'theo', '||When did you work out who the Other was?||', false);
+
+const rate = (sessionId: string, given: [string, number | null, string][]) => given.forEach(([uid, stars, text], i) =>
+  s.reviews.push({ id: `${sessionId}_${uid}`, sessionId, uid, stars, text, updatedAt: s.sessions.find((x) => x.id === sessionId)!.endsAt + (i + 1) * 36e5 }));
+rate('s2', [['mika', 5, 'I would live in the House and never ask for a map.'], ['jo.reads', 4, 'Strange, gentle, and over too soon.'], ['theo', 5, 'I didn’t trust it until ||the Other lied about the date||. Then I couldn’t stop.'], ['paperback_pia', 4, '']]);
+rate('s3', [['jo.reads', 5, 'Four generations and I cried for every one.'], ['theo', 2, 'Great first half. Then it kept going.'], ['mika', 5, 'Sunja forever.'], ['paperback_pia', null, 'Got to page 210. I’m sorry, Jo.'], ['rose', 3, '']]);
+rate('s4', [['paperback_pia', 5, 'Still perfect. Still not lending you my copy.'], ['mika', 4, 'Mrs Danvers needs a hobby.'], ['jo.reads', 4, ''], ['theo', null, 'Too many curtains.']]);
+rate('s5', [['theo', 5, 'Hard to read and harder to put down.'], ['rose', 4, 'I think about the ending every week.']]);
 
 /** Little drawn cafe scenes standing in for real photos. */
 function scene(wall: string, table: string, book: string) {
@@ -149,11 +157,17 @@ const backend: Backend = {
     }
     changed(); return saved.id;
   },
-  async deleteSession(sid) { s.sessions = s.sessions.filter((x) => x.id !== sid); changed(); },
+  async deleteSession(sid) { s.sessions = s.sessions.filter((x) => x.id !== sid); s.reviews = s.reviews.filter((r) => r.sessionId !== sid); changed(); },
   watchPhotos: (sid, cb) => watch(() => [...(s.photos[sid] ?? [])], cb),
   async getPhoto(sid, pid) { return s.photos[sid]?.find((p) => p.id === pid)?.jpeg ?? null; },
   async addPhoto(sid, jpeg) { (s.photos[sid] ??= []).push({ id: id(), authorId: s.me, createdAt: Date.now(), jpeg }); changed(); },
   async deletePhoto(sid, pid) { s.photos[sid] = s.photos[sid].filter((p) => p.id !== pid); changed(); },
+  watchReviews: (cb) => watch(() => s.reviews.map((r) => ({ ...r })), cb),
+  async saveReview(sessionId, stars, text) {
+    const rid = `${sessionId}_${s.me}`;
+    s.reviews = [...s.reviews.filter((r) => r.id !== rid), { id: rid, sessionId, uid: s.me, stars, text, updatedAt: Date.now() }]; changed();
+  },
+  async deleteReview(rid) { s.reviews = s.reviews.filter((r) => r.id !== rid); changed(); },
   watchThreads: (n, cb) => watch(() => [...s.threads].sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, n), cb),
   watchThread: (tid, cb) => watch(() => { const t = s.threads.find((x) => x.id === tid); return t ? { ...t, pickerIds: sessionsOf(t).flatMap((x) => x.selectedById ?? []) } : null; }, cb),
   watchComments: (tid, n, cb) => watch(() => (s.comments[tid] ?? []).slice(-n), cb),

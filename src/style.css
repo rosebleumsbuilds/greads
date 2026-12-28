@@ -8,6 +8,7 @@
   --act: light-dark(#782c39, #83ced1); --patch: light-dark(#782c39, #a94c31);
   --wood: #b0723a; --wood-dark: #8a5228; --cream: #fff8e8;
   --wall: light-dark(#d8f0f0, #1b4854); --slat: light-dark(#c9e7e7, #17404b); --skirt: light-dark(#8fcfd2, #2b6673); --floor: light-dark(#f6e3c4, #4b3a31); --seam: light-dark(#e6cda4, #3f3029);
+  --star: light-dark(#a85a00, #f0c25a);
   --display: 'Grandstander', 'Baloo 2', sans-serif; --hand: 'Baloo 2', 'Trebuchet MS', sans-serif;
 }
 :root[data-theme='light'] { color-scheme: light; }
@@ -130,9 +131,29 @@ h3 { font: 800 20px/1.2 var(--display); margin: 0; overflow-wrap: anywhere; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 26px 16px; margin-top: 16px; }
 .shelf a { color: var(--ink); text-decoration: none; display: block; }
 /* the board each row of books stands on */
-.shelf .cover + strong { padding-top: 24px; position: relative; } .shelf .cover + strong::before { content: ''; position: absolute; inset: 0 -8px auto; height: 16px; background: var(--wood); box-shadow: inset 0 -5px 0 var(--wood-dark); }
+.shelf .stand + strong { padding-top: 24px; position: relative; } .shelf .stand + strong::before { content: ''; position: absolute; inset: 0 -8px auto; height: 16px; background: var(--wood); box-shadow: inset 0 -5px 0 var(--wood-dark); }
 .shelf a > strong, .shelf a > span { display: block; }
 .shelf a > span { color: var(--soft); }
+.shelf + .button { margin-top: 22px; }
+.stand { position: relative; width: 132px; }
+.jacket.m { width: 132px; flex: none; } .stand .jacket, .book-head > .jacket, .hero .jacket { box-shadow: 2px 4px 7px #0f2f3c66; }
+.jacket.l { width: clamp(128px, 30vw, 240px); rotate: -3deg; }
+.library { min-height: calc(100dvh - 76px); } .library .page { padding-bottom: calc(var(--stand) + 50px); }
+.year { margin-top: 40px; } .year h2 { margin: 0; font-size: 30px; }
+.year .shelf { gap: 32px 16px; } .year .title { color: var(--ink); line-height: 1.2; margin: 2px 0; overflow-wrap: anywhere; }
+.ribbons b { display: block; padding: 3px 8px; font-size: 15px; line-height: 1.25; text-align: center; background: var(--wine); color: #fffaf0; } .ribbons b.top-rated { background: var(--gold); color: var(--navy); }
+.stand .ribbons { position: absolute; inset: auto -5px 12px; display: grid; gap: 4px; filter: drop-shadow(0 2px 2px #0f2f3c66); }
+p.ribbons { display: flex; flex-wrap: wrap; gap: 8px; } p.ribbons b { border-radius: 8px; padding: 4px 12px; }
+.average { white-space: nowrap; position: relative; } .average i, .stars { font-style: normal; color: var(--star); }
+.stars { display: block; letter-spacing: 1px; line-height: 1.2; } .stars span { opacity: .28; }
+.dnf { display: block; color: var(--soft); line-height: 1.2; }
+.reviews .byline .author { display: block; line-height: 1.2; } .reviews .comments p { margin: 8px 0; }
+.rate { display: flex; flex-wrap: wrap; align-items: center; margin: 0; } .rate legend { font: 800 22px/1.2 var(--display); }
+.rate label { position: relative; cursor: pointer; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; }
+.rate input { min-height: 0; padding: 0; }
+.rate .star { width: 48px; font-size: 38px; line-height: 1; } .rate i { font-style: normal; color: var(--ink); opacity: .3; } .rate .on i { color: var(--star); opacity: 1; }
+.rate .gave-up { margin-left: 10px; padding: 8px 16px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); } .rate .gave-up.on { background: var(--deep); color: #fffaf0; }
+.rate label:focus-within { outline: 3px solid var(--act); outline-offset: 1px; }
 .book-head { display: flex; gap: 18px; align-items: flex-start; }
 .book-head p { margin: 4px 0; }
 .book-head h2 { margin: 0; }
@@ -277,7 +298,7 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
   .hero-in { padding: 30px 12px 0; }
   .hero .marquee { flex: 1; padding: 16px 16px 18px; }
   .hero-in > a { position: absolute; right: 34px; top: 86px; z-index: 1; }
-  .hero-in > a .cover { width: 100px; rotate: 4deg; padding: 14px 8px 0 16px; } .hero-in > a .cover strong { font-size: 14px; } .hero-in > a .cover span { display: none; }
+  .hero-in > a .cover { width: 100px; rotate: 4deg; padding: 14px 8px 0 16px; } .hero-in > a .cover strong { font-size: 14px; } .hero-in > a .cover span { display: none; } .hero-in > a .jacket { width: 100px; rotate: 4deg; }
   .hero-in > a + .marquee { padding-right: 116px; }
   .scene { flex-wrap: wrap; margin-top: 18px; padding: 0 6px 10px; } .scene .bar { width: 100%; order: 0; margin: 0; } .scene .bar ~ img { width: 50%; margin-top: -6px; }
   .back-room { --stand: 40px; } .tables img { width: 49%; }

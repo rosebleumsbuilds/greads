@@ -13,6 +13,8 @@ export interface SessionEdit {
   selectedById?: string | null;
   startsAt: number; endsAt: number; timeZone: string;
   venue: string; address: string; lat: number | null; lng: number | null; details: string;
+  /** As in `Book`. Null is a drawn cover someone chose; missing means nobody has chosen one, so it's looked up. */
+  cover?: string | null;
 }
 export interface Session extends SessionEdit { id: string }
 export interface SessionSync {
@@ -29,6 +31,9 @@ export interface Thread {
 export interface Comment { id: string; body: string; authorId: string; createdAt: number; reactions: Reactions }
 /** A discussion question for a book. `guideAt` is when it joined the meeting guide, or null while it waits in the question box. */
 export interface Question { id: string; text: string; authorId: string; createdAt: number; guideAt: number | null }
+
+/** What a member thought of a club book. `stars` is 1 to 5, or null when they didn't finish it. */
+export interface Review { id: string; sessionId: string; uid: string; stars: number | null; text: string; updatedAt: number }
 
 export interface Photo { id: string; authorId: string; createdAt: number }
 /** `photos` is whether Google Drive is connected too. */
@@ -76,6 +81,12 @@ export interface Backend {
   getPhoto(sessionId: string, photoId: string): Promise<string | null>;
   addPhoto(sessionId: string, jpeg: string): Promise<void>;
   deletePhoto(sessionId: string, photoId: string): Promise<void>;
+
+  watchReviews(cb: (r: Review[]) => void, onError: OnError): Stop;
+  /** Your own, replacing any earlier one. Only once the session has ended. */
+  saveReview(sessionId: string, stars: number | null, text: string): Promise<void>;
+  /** Your own, or anyone's for leaders. */
+  deleteReview(id: string): Promise<void>;
 
   watchThreads(count: number, cb: (t: Thread[]) => void, onError: OnError): Stop;
   watchThread(id: string, cb: (t: Thread | null) => void, onError: OnError): Stop;

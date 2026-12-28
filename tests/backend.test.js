@@ -365,3 +365,35 @@ test('whoever picked the book runs its meeting guide, and other members fill the
   await deleteDoc(doc(leader.db, 'threads', id));
   await until(async () => (await getDocs(box(ana))).empty, 'question cleanup');
 });
+
+const review = (uid, sessionId, over = {}) => ({ sessionId, uid, stars: 4, text: 'Loved the statues', updatedAt: serverTimestamp(), ...over });
+
+test('members rate a book once its session has ended, once each and only as themselves', async () => {
+  const at = (v, sessionId, uid = v.uid) => doc(v.db, 'reviews', `${sessionId}_${uid}`);
+  const past = Date.now() - 864e5;
+  const ended = { startsAt: Timestamp.fromMillis(past), endsAt: Timestamp.fromMillis(past + 72e5) };
+  await setDoc(doc(leader.db, 'sessions', 'rated'), session({ book: 'Babel', author: 'R. F. Kuang', cover: 'ol:123', ...ended }));
+  await denied(updateDoc(doc(leader.db, 'sessions', 'rated'), { cover: 'https://example.com/x.jpg' }));
+
+  await setDoc(at(ana, 'rated'), review(ana.uid, 'rated'));
+  await setDoc(at(ana, 'rated'), review(ana.uid, 'rated', { stars: null, text: '' }));
+  await setDoc(at(leader, 'rated'), review(leader.uid, 'rated'));
+  assert.equal((await getDocs(collection(ana.db, 'reviews'))).size, 2);
+
+  await denied(setDoc(at(ana, 'jan'), review(ana.uid, 'jan')));
+  await denied(setDoc(at(ana, 'missing'), review(ana.uid, 'missing')));
+  await denied(setDoc(doc(ana.db, 'reviews', 'second'), review(ana.uid, 'rated')));
+  await denied(setDoc(at(ana, 'rated', leader.uid), review(leader.uid, 'rated')));
+  for (const over of [{ stars: 0 }, { stars: 6 }, { stars: 3.5 }, { text: 'x'.repeat(141) }, { extra: true }]) await denied(setDoc(at(ana, 'rated'), review(ana.uid, 'rated', over)));
+  await denied(getDocs(collection(outsider.db, 'reviews')));
+  await denied(setDoc(at(outsider, 'rated'), review(outsider.uid, 'rated')));
+
+  await denied(deleteDoc(at(ana, 'rated', leader.uid)));
+  await deleteDoc(at(ana, 'rated'));
+  await setDoc(at(ana, 'rated'), review(ana.uid, 'rated'));
+  await deleteDoc(at(leader, 'rated', ana.uid));
+  await setDoc(at(ana, 'rated'), review(ana.uid, 'rated'));
+
+  await deleteDoc(doc(leader.db, 'sessions', 'rated'));
+  await until(async () => (await getDocs(query(collection(ana.db, 'reviews'), where('sessionId', '==', 'rated')))).empty, 'review cleanup');
+});

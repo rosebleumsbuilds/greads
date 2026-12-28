@@ -461,6 +461,8 @@ export const onSessionWritten = onDocumentWritten({ document: 'sessions/{id}', s
   // The app forgets the photos, but the files stay in the leader's Drive.
   const photos = await db.collection(`sessions/${id}/photos`).listDocuments();
   await Promise.all(photos.map((p) => p.delete()));
+  const reviews = await db.collection('reviews').where('sessionId', '==', id).get();
+  await Promise.all(reviews.docs.map((r) => r.ref.delete()));
   // The book thread stays if anyone has written in it or another session uses it.
   if (sync?.threadId) {
     const shared = await db.collection('sessionSync').where('threadId', '==', sync.threadId).limit(1).get();

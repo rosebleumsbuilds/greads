@@ -41,6 +41,7 @@ const fmt = (ms: number, timeZone: string | undefined, o: Intl.DateTimeFormatOpt
   catch { return new Intl.DateTimeFormat(undefined, o).format(ms); }
 };
 export const monthOf = (s: Session) => fmt(s.startsAt, s.timeZone, { month: 'long', year: 'numeric' });
+export const yearOf = (s: Session) => fmt(s.startsAt, s.timeZone, { year: 'numeric' });
 export const dateOf = (s: Session) => fmt(s.startsAt, s.timeZone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export const timeOf = (s: Session) =>
   `${fmt(s.startsAt, s.timeZone, { hour: 'numeric', minute: '2-digit' })} to ${fmt(s.endsAt, s.timeZone, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}`;

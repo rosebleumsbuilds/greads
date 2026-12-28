@@ -27,6 +27,9 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
   member gets a Google Calendar invite, which updates or cancels when the session does.
 - **Next book.** Members suggest books and vote for the ones they'd read. The leader draws a member at
   random, and that member sees the votes and makes the final choice.
+- **Club bookshelf.** Every book the club has read stands on a shelf for its year, from January to December.
+  Once a session ends, members rate the book from 1 to 5 stars, or admit they didn't finish it, and can add a
+  one-line review. Ribbons mark the highest rated book and the most debated one.
 - **Session map.** Google Maps pins show where the club has met. A pin opens the month, book, date,
   venue and photos.
 - **Session photos.** Members add photos through the app, and they are stored in the leader's Google
@@ -101,12 +104,14 @@ greads/
 | `ui.tsx` | Shared pieces: avatars, book covers, form fields, dates, photo shrinking |
 | `style.css` | All the styling, including dark mode |
 | `challenge.ts` | The reading challenge's year, prompts, guide questions and suggested books |
+| `shelf.ts` | Works out each book's average rating and which books win the ribbons |
 | `guide.ts` | The questions asked at every meeting |
 | `spoilers.tsx` | Covers spoilers until they're tapped, and the text box that marks them |
 | `characters.ts` | The 42 profile characters, with their names and genres |
 | `maps.ts` | Loads Google Maps and draws the pins |
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
 | `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
+| `pages/Bookshelf.tsx` | The bookshelf, and the ratings and reviews on a book's session page |
 | `pages/Challenge.tsx` | The challenge on the home page, and a page for each prompt |
 | `pages/NextBook.tsx` | Book suggestions, votes, and the randomizer that draws who chooses |
 | `pages/MapPage.tsx` | The session map, and the cafe search used when adding a session |
@@ -184,7 +189,7 @@ If you find a security problem, please don't post the details in a public issue.
 
 ## Privacy
 
-- Profiles, sessions, photos, discussions, meeting questions, book suggestions and votes are visible only to approved members.
+- Profiles, sessions, photos, discussions, ratings, reviews, meeting questions, book suggestions and votes are visible only to approved members.
 - Members' email addresses are visible only to leaders, and calendar invites hide the guest list.
 - Firebase Authentication handles passwords. The app's database never stores them.
 - The app can reach only the calendar and Drive files it creates in the leader's Google account.

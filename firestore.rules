@@ -23,8 +23,9 @@ service cloud.firestore {
     function book(b) {
       return filled(b.title, 200) && filled(b.author, 200)
         && (b.year == null || b.year is int)
-        && (b.cover == null || b.cover.matches('^(ol:[0-9]{1,12}|gb:[A-Za-z0-9_-]{1,40})$'));
+        && coverRef(b.cover);
     }
+    function coverRef(c) { return c == null || c.matches('^(ol:[0-9]{1,12}|gb:[A-Za-z0-9_-]{1,40})$'); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // A reaction is stored as reactions[uid] = emoji, so a member can only touch their own entry.
@@ -94,12 +95,13 @@ service cloud.firestore {
 
     match /sessions/{id} {
       function valid(s) {
-        return s.keys().hasOnly(['book', 'author', 'selectedBy', 'selectedById', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'lat', 'lng', 'details'])
+        return s.keys().hasOnly(['book', 'author', 'selectedBy', 'selectedById', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'lat', 'lng', 'details', 'cover'])
           && filled(s.book, 200) && text(s.author, 200) && text(s.selectedBy, 100)
           && (s.get('selectedById', null) == null || filled(s.selectedById, 128))
           && s.startsAt is timestamp && s.endsAt is timestamp && s.endsAt > s.startsAt
           && filled(s.timeZone, 60)
           && filled(s.venue, 200) && text(s.address, 400) && text(s.details, 3000)
+          && coverRef(s.get('cover', null))
           && ((s.lat == null && s.lng == null)
               || (s.lat is number && s.lat >= -90 && s.lat <= 90 && s.lng is number && s.lng >= -180 && s.lng <= 180));
       }
@@ -109,6 +111,21 @@ service cloud.firestore {
 
       // Photos are added by the functions. Nobody can change or delete one from a browser.
       match /photos/{photoId} { allow read: if isMember(); }
+    }
+
+    // One rating per member for each session's book, kept under both their ids. No stars means they didn't finish it.
+    match /reviews/{id} {
+      function valid(r) {
+        return r.keys().hasOnly(['sessionId', 'uid', 'stars', 'text', 'updatedAt'])
+          && filled(r.sessionId, 128) && r.uid == uid() && id == r.sessionId + '_' + uid()
+          && (r.stars == null || (r.stars is int && r.stars >= 1 && r.stars <= 5))
+          && text(r.text, 140)
+          && r.updatedAt == request.time
+          && get(/databases/$(database)/documents/sessions/$(r.sessionId)).data.endsAt < request.time;
+      }
+      allow read: if isMember();
+      allow create, update: if isMember() && valid(request.resource.data);
+      allow delete: if isLeader() || (isMember() && resource.data.uid == uid());
     }
 
     match /threads/{id} {

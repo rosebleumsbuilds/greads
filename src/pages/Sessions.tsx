@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
-import type { CalendarSettings, Photo, Session, SessionEdit, SessionSync } from '../backend/types';
-import { Confirm, Cover, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
+import type { Book, CalendarSettings, Photo, Session, SessionEdit, SessionSync } from '../backend/types';
+import { Confirm, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
 import bar from '../assets/cafe/counter.webp';
 import heroes from '../assets/cafe/heroes.webp';
 import lamp from '../assets/cafe/lamp.webp';
@@ -10,11 +10,13 @@ import logoTable from '../assets/cafe/logo.webp';
 import romance from '../assets/cafe/romance.webp';
 import sofa from '../assets/cafe/sofa.webp';
 import villains from '../assets/cafe/villains.webp';
-import { Challenge } from './Challenge';
+import { Reviews, SessionCover } from './Bookshelf';
+import { Challenge, CoverPicker, Credit, useCovers } from './Challenge';
 import { PlacePicker } from './MapPage';
 import { GuideLink } from './Guide';
 import { NextBookNews } from './NextBook';
 
+const RECENT = 6; // books on the home page's shelf
 const directions = (s: Session) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: s.lat != null && s.address === '' ? `${s.lat},${s.lng}` : `${s.venue} ${s.address}` })}`;
 
 export function Sessions() {
@@ -29,7 +31,7 @@ export function Sessions() {
         <img className="lamp" src={lamp} alt="" width={208} height={480} /><img className="lamp" src={lamp} alt="" width={208} height={480} />
         {next ? (
           <div className="hero-in">
-            <Link to={`/sessions/${next.id}`} aria-label={`Details for ${next.book}`}><Cover title={next.book} author={next.author} size="l" /></Link>
+            <Link to={`/sessions/${next.id}`} aria-label={`Details for ${next.book}`}><SessionCover s={next} size="l" /></Link>
             <div className="marquee">
               <p className="when">Next up, {shortDate(next)}</p>
               <h1>{next.book}</h1>
@@ -54,7 +56,7 @@ export function Sessions() {
           {isLeader && <Link className="button" to="/sessions/new">Add a session</Link>}
           {later.length > 0 && <><h2>Later</h2><SessionList items={later} /></>}
           <h2>Books we’ve read</h2>
-          {past.length ? <SessionList items={past} /> : <p className="muted">Finished sessions are kept here and on the map.</p>}
+          {past.length ? <><SessionList items={past.slice(0, RECENT)} /><Link className="button outline" to="/shelf">See the whole bookshelf</Link></> : <p className="muted">Finished sessions are kept here and on the map.</p>}
         </div>
         <div className="tables"><img src={heroes} alt="" width={700} height={630} loading="lazy" /><img src={villains} alt="" width={700} height={630} loading="lazy" /></div>
       </div>
@@ -65,7 +67,7 @@ export function Sessions() {
 const SessionList = ({ items }: { items: Session[] }) => (
   <ul className="shelf">
     {items.map((s) => (
-      <li key={s.id}><Link to={`/sessions/${s.id}`}><Cover title={s.book} author={s.author} /><strong>{monthOf(s)}</strong><span>{s.venue}</span></Link></li>
+      <li key={s.id}><Link to={`/sessions/${s.id}`}><div className="stand"><SessionCover s={s} /></div><strong><span className="sr">{s.book}, </span>{monthOf(s)}</strong><span>{s.venue}</span></Link></li>
     ))}
   </ul>
 );
@@ -148,7 +150,7 @@ export function SessionPage() {
   if (!s) return <div className="page"><Empty title="This session isn’t here"><Link to="/">All sessions</Link></Empty></div>;
   return (
     <div className="page narrow">
-      <div className="book-head"><Cover title={s.book} author={s.author} /><div><p className="when">{monthOf(s)}</p><h1>{s.book}</h1>{s.author && <p>by {s.author}</p>}{s.selectedBy && <p>Selected by {s.selectedBy}</p>}</div></div>
+      <div className="book-head"><SessionCover s={s} size="m" /><div><p className="when">{monthOf(s)}</p><h1>{s.book}</h1>{s.author && <p>by {s.author}</p>}{s.selectedBy && <p>Selected by {s.selectedBy}</p>}</div></div>
       <dl className="facts">
         <dt>Date</dt><dd>{dateOf(s)}</dd>
         <dt>Time</dt><dd>{timeOf(s)}</dd>
@@ -156,12 +158,14 @@ export function SessionPage() {
         {s.details && <><dt>Details</dt><dd className="prose">{s.details}</dd></>}
       </dl>
       <GuideLink sessionId={s.id} />
+      <Reviews key={s.id} session={s} />
       <Album s={s} />
+      <Credit />
       {isLeader && <>
         <Invites id={s.id} />
         <div className="row">
           <Link className="button" to={`/sessions/${s.id}/edit`}>Edit session</Link>
-          <Confirm label="Delete session" question={s.endsAt > Date.now() ? 'Delete this session? Everyone invited gets a cancellation.' : 'Delete this session? This can’t be undone. Its photos stay in your Google Drive.'} yes="Delete session"
+          <Confirm label="Delete session" question={s.endsAt > Date.now() ? 'Delete this session? Everyone invited gets a cancellation.' : 'Delete this session? This can’t be undone. Its ratings and reviews go too, but its photos stay in your Google Drive.'} yes="Delete session"
             onYes={async () => { await backend.deleteSession(s.id); nav('/'); }} />
         </div>
       </>}
@@ -207,6 +211,8 @@ function Editor({ session }: { session?: Session }) {
     date: from?.date ?? '', start: from?.time ?? '15:00', end: session ? toLocal(session.endsAt).time : '17:00',
     venue: session?.venue ?? '', address: session?.address ?? '', lat: session?.lat ?? null, lng: session?.lng ?? null, details: session?.details ?? '',
   });
+  const [known] = useState<Book | null>(() => (start?.book && start.cover !== undefined ? { title: start.book, author: start.author ?? '', year: null, cover: start.cover } : null));
+  const covers = useCovers(f.book.trim(), f.author.trim(), known, true);
   const { busy, error, run } = useAction();
   const set = (patch: Partial<typeof f>) => setF((v) => ({ ...v, ...patch }));
   const text = (key: 'book' | 'author' | 'selectedBy' | 'venue' | 'address' | 'details') => ({ value: f[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
@@ -223,10 +229,13 @@ function Editor({ session }: { session?: Session }) {
     const startsAt = new Date(`${f.date}T${f.start}`).getTime();
     let endsAt = new Date(`${f.date}T${f.end}`).getTime();
     if (endsAt <= startsAt) endsAt += 864e5; // ends after midnight
+    // Left out when there is nothing to save, so the app keeps looking for a cover.
+    const sameBook = known?.title === f.book.trim() && known.author === f.author.trim();
+    const cover = covers.pick === -1 ? null : covers.chosen ? covers.chosen.cover : sameBook ? known.cover : undefined;
     const edit: SessionEdit = {
       book: f.book.trim(), author: f.author.trim(), selectedBy: f.selectedBy.trim(), selectedById: picker, startsAt, endsAt,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      venue: f.venue.trim(), address: f.address.trim(), lat: f.lat, lng: f.lng, details: f.details.trim(),
+      venue: f.venue.trim(), address: f.address.trim(), lat: f.lat, lng: f.lng, details: f.details.trim(), ...(cover !== undefined && { cover }),
     };
     nav(`/sessions/${await backend.saveSession(session?.id ?? null, edit)}`);
   });
@@ -237,6 +246,7 @@ function Editor({ session }: { session?: Session }) {
       <p className="muted">Upcoming sessions are sent to every member’s calendar. Past ones go straight on the map without emailing anyone. Add photos from the session’s page once it has started.</p>
       <Field label="Book"><input required maxLength={200} {...text('book')} /></Field>
       <Field label="Author"><input maxLength={200} {...text('author')} /></Field>
+      <CoverPicker title={f.book.trim()} author={f.author.trim()} covers={covers} hint="Tap the one to show on the shelf." />
       <Field label="Selected by" hint={pickerHint}><input maxLength={100} list="members" {...text('selectedBy')} /></Field>
       <datalist id="members">{profiles?.map((p) => <option key={p.uid} value={p.displayName} />)}</datalist>
       <div className="three">

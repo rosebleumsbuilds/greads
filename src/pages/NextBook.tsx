@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import backend from '#backend';
+import { plain } from '../backend/books';
 import type { Book, NextBook, Profile, Suggestion } from '../backend/types';
 import { Author, Avatar, Confirm, Field, Loading, Problem, monthOf, useAction, useClub, useLive } from '../ui';
 import { BookCover, BookForm, Credit, credit } from './Challenge';
 
 const useNextBook = () => useLive<NextBook>((cb, err) => backend.watchNextBook(cb, err), []);
-const plain = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** A line on the home page while someone is choosing, or has chosen, the next book. */
 export function NextBookNews() {
@@ -116,7 +116,7 @@ function Draw({ next }: { next: NextBook }) {
                 <p>{mine ? 'The next book is your choice. Pick one from the list below, or suggest your own first and then choose it.' : 'was drawn to choose the next book. Your votes help them decide.'}</p></div></div>}
         </div>}
       {isLeader && <>
-        {pick && !shuffling && <Link className="button" to="/sessions/new" state={{ book: pick.title, author: pick.author, selectedBy: picker?.displayName ?? '', selectedById: picker?.uid ?? null }}>Add its session</Link>}
+        {pick && !shuffling && <Link className="button" to="/sessions/new" state={{ book: pick.title, author: pick.author, cover: pick.cover ?? undefined, selectedBy: picker?.displayName ?? '', selectedById: picker?.uid ?? null }}>Add its session</Link>}
         <Randomizer next={next} show={setShuffling} busy={!!shuffling} />
       </>}
     </section>

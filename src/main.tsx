@@ -15,6 +15,7 @@ import { Avatar, ClubContext, Problem, forgetAvatar, useLive } from './ui';
 import { FinishLink, SignIn, Waiting } from './pages/SignIn';
 import { SessionForm, forgetPhotos, SessionPage, Sessions } from './pages/Sessions';
 import { PromptPage } from './pages/Challenge';
+import { BookshelfPage } from './pages/Bookshelf';
 import { MapPage } from './pages/MapPage';
 import { NextBookPage } from './pages/NextBook';
 import { Talk, ThreadPage } from './pages/Talk';
@@ -66,6 +67,7 @@ function ClubApp({ me }: { me: Me }) {
           <Route path="/" element={<Sessions />} />
           <Route path="/sessions/:id" element={<SessionPage />} />
           {isLeader && <><Route path="/sessions/new" element={<SessionForm />} /><Route path="/sessions/:id/edit" element={<SessionForm />} /><Route path="/admin" element={<Admin accounts={accounts.value} error={accounts.error} />} /></>}
+          <Route path="/shelf" element={<BookshelfPage />} />
           <Route path="/challenge/:id" element={<PromptPage />} />
           <Route path="/next" element={<NextBookPage />} />
           <Route path="/map" element={<MapPage />} />

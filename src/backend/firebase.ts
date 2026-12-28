@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { coverUrl, findBooks } from './books';
-import type { Account, Backend, Book, Comment, Profile, Question, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
+import type { Account, Backend, Book, Comment, Profile, Question, Review, Session, SessionEdit, SessionSync, Suggestion, Thread } from './types';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -112,6 +112,11 @@ const backend: Backend = {
   async getPhoto(sessionId, photoId) { return (await call<{ jpeg: string | null }>('getPhoto', { sessionId, photoId })).jpeg; },
   async addPhoto(sessionId, jpeg) { await call('addPhoto', { sessionId, jpeg }); },
   async deletePhoto(sessionId, photoId) { await call('deletePhoto', { sessionId, photoId }); },
+
+  watchReviews: (cb, onError) => onSnapshot(collection(db, 'reviews'),
+    (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id, updatedAt: ms(d.data().updatedAt) }) as Review)), onError),
+  saveReview: (sessionId, stars, text) => setDoc(doc(db, 'reviews', `${sessionId}_${uid()}`), { sessionId, uid: uid(), stars, text, updatedAt: serverTimestamp() }),
+  deleteReview: (id) => deleteDoc(doc(db, 'reviews', id)),
 
   watchThreads: (count, cb, onError) => onSnapshot(query(collection(db, 'threads'), orderBy('lastActivityAt', 'desc'), limit(count)),
     (s) => cb(s.docs.map((d) => asThread(d.id, d.data()))), onError),
