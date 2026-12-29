@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Comment, Reactions, Thread } from '../backend/types';
 import { SpoilerInput, Spoilers, withoutSpoilers } from '../spoilers';
-import { Author, Avatar, Confirm, Cover, Empty, Field, Loading, Problem, TabTitle, ago, submit, useAction, useClub, useLive } from '../ui';
+import { Author, Avatar, Confirm, Cover, Empty, Field, GONE, Loading, Problem, TabTitle, ago, submit, useAction, useClub, useLive } from '../ui';
 import { MeetingGuide } from './Guide';
 
 const EMOJI: [string, string][] = [['❤️', 'Love'], ['👍', 'Like'], ['😂', 'Funny'], ['😮', 'Surprised'], ['😢', 'Sad'], ['📚', 'Adding to my list']];
@@ -34,7 +34,7 @@ function ThreadRow({ t }: { t: Thread }) {
       {t.kind === 'book' ? <Cover title={t.title} size="s" /> : <Avatar profile={p} size={44} />}
       <div>
         <h2>{t.title}</h2>
-        <p>{t.kind === 'book' ? `Book of the month${t.bookAuthor ? `, by ${t.bookAuthor}` : ''}` : `${p?.displayName ?? 'Former member'}: ${withoutSpoilers(t.body)}`}</p>
+        <p>{t.kind === 'book' ? `Book of the month${t.bookAuthor ? `, by ${t.bookAuthor}` : ''}` : `${p?.displayName ?? GONE}: ${withoutSpoilers(t.body)}`}</p>
         <small>{t.commentCount === 0 ? 'No comments yet' : `${t.commentCount} comment${t.commentCount > 1 ? 's' : ''}, last ${ago(t.lastActivityAt)}`}</small>
       </div>
     </Link>
@@ -115,7 +115,7 @@ function Reacts({ reactions, threadId, commentId }: { reactions: Reactions; thre
   const { error, run } = useAction();
   const mine = reactions[me.uid];
   const toggle = (e: string) => { setOpen(false); void run(() => backend.react(threadId, commentId, mine === e ? null : e)); };
-  const names = (e: string) => Object.entries(reactions).filter(([, v]) => v === e).map(([u]) => (u === me.uid ? 'You' : byId.get(u)?.displayName ?? 'Former member'));
+  const names = (e: string) => Object.entries(reactions).filter(([, v]) => v === e).map(([u]) => (u === me.uid ? 'You' : byId.get(u)?.displayName ?? GONE));
   return (
     <div className="reacts">
       {EMOJI.map(([e, label]) => { const who = names(e); return who.length > 0 && <button key={e} type="button" className="chip" aria-pressed={mine === e} aria-label={`${label}: ${who.join(', ')}`} title={who.join(', ')} onClick={() => toggle(e)}>{e} {who.length}</button>; })}

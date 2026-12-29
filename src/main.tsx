@@ -22,6 +22,7 @@ import { NextBookPage } from './pages/NextBook';
 import { Talk, ThreadPage } from './pages/Talk';
 import { EditProfile, MemberPage, Members } from './pages/Members';
 import { Admin } from './pages/Admin';
+import { LeavePage } from './pages/Leave';
 import { Footer, PrivacyPage, TermsPage } from './pages/Legal';
 
 function App() {
@@ -53,7 +54,7 @@ function ClubApp({ me }: { me: Me }) {
   const sessions = useLive<Session[]>((cb, err) => backend.watchSessions(cb, err), []);
   const accounts = useLive<Account[]>((cb, err) => (isLeader ? backend.watchAccounts(cb, err) : () => {}), [isLeader]);
   const byId = useMemo(() => new Map(profiles.value?.map((p) => [p.uid, p])), [profiles.value]);
-  const waiting = accounts.value?.filter((a) => a.status === 'pending').length ?? 0;
+  const waiting = accounts.value?.filter((a) => a.status === 'pending' || a.deletionRequestedAt).length ?? 0;
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]); // newer browsers return a promise here, which React would take for a cleanup
   useEffect(() => () => { forgetAvatar(); forgetPhotos(); }, []);
@@ -64,7 +65,7 @@ function ClubApp({ me }: { me: Me }) {
       <header className="top">
         <Link to="/" className="logo"><img src={logo} alt="GReads" width={712} height={240} /></Link>
         <nav aria-label="Main">{Object.values(TABS).map(({ to, name, plain, icon }) => <NavLink key={to} to={to} end={to === '/'} title={plain} aria-label={`${name}: ${plain}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{name}</NavLink>)}</nav>
-        {isLeader && <NavLink to="/admin" className="desk">Leader{waiting > 0 && <b aria-label={`${waiting} waiting for approval`}>{waiting}</b>}</NavLink>}
+        {isLeader && <NavLink to="/admin" className="desk">Leader{waiting > 0 && <b aria-label={`${waiting} waiting for you`}>{waiting}</b>}</NavLink>}
         <Link to={`/members/${me.uid}`} aria-label="My profile"><Avatar profile={byId.get(me.uid)} size={36} /></Link>
       </header>
       <main>
@@ -83,6 +84,7 @@ function ClubApp({ me }: { me: Me }) {
           <Route path="/members" element={<Members />} />
           <Route path="/members/:uid" element={<MemberPage />} />
           <Route path="/me" element={<EditProfile />} />
+          <Route path="/leave" element={<LeavePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

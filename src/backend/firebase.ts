@@ -32,6 +32,7 @@ const LINK_EMAIL = 'greads.linkEmail';
 
 // A timestamp written by this browser is null until the server confirms it.
 const ms = (t: Timestamp | null | undefined) => t?.toMillis() ?? Date.now();
+const asAccount = (id: string, d: DocumentData) => ({ ...d, uid: id, leftAt: d.leftAt?.toMillis(), deletionRequestedAt: d.deletionRequestedAt?.toMillis() }) as Account;
 const asSession = (id: string, d: DocumentData) => ({ ...d, id, startsAt: ms(d.startsAt), endsAt: ms(d.endsAt) }) as Session;
 const asThread = (id: string, d: DocumentData) => ({ ...d, id, createdAt: ms(d.createdAt), lastActivityAt: ms(d.lastActivityAt) }) as Thread;
 const asComment = (id: string, d: DocumentData) => ({ ...d, id, createdAt: ms(d.createdAt) }) as Comment;
@@ -55,7 +56,7 @@ const backend: Backend = {
       if (!user) return cb(null);
       stopAccount = onSnapshot(doc(db, 'users', user.uid), (snap) => cb({
         uid: user.uid, email: user.email ?? '', emailVerified: user.emailVerified, name: user.displayName ?? '',
-        account: snap.exists() ? ({ ...snap.data(), uid: user.uid } as Account) : null,
+        account: snap.exists() ? asAccount(user.uid, snap.data()) : null,
       }), () => void signOut(auth));
     });
     return () => { stopAccount(); stopAuth(); };
@@ -86,6 +87,8 @@ const backend: Backend = {
     return true;
   },
   async chooseUsername(p) { await call('chooseUsername', p); },
+  async leaveClub(deleteData) { await call('leaveClub', { deleteData }); },
+  async requestDeletion(cancel = false) { await call('requestDeletion', { cancel }); },
   async acceptTerms() { await call('acceptTerms'); },
   async resendVerification() { await sendEmailVerification(auth.currentUser!, { url: location.origin }); },
   refresh: advance,
@@ -187,8 +190,9 @@ const backend: Backend = {
   voteCafe: (id, on) => updateDoc(doc(db, 'cafes', id), { [`votes.${uid()}`]: on ? true : deleteField() }),
 
   watchAccounts: (cb, onError) => onSnapshot(collection(db, 'users'),
-    (s) => cb(s.docs.map((d) => ({ ...d.data(), uid: d.id }) as Account)), onError),
+    (s) => cb(s.docs.map((d) => asAccount(d.id, d.data()))), onError),
   async review(id, action) { await call('reviewMember', { uid: id, action }); },
+  async deleteMember(id) { await call('deleteMember', { uid: id }); },
   watchCalendar: (cb, onError) => onSnapshot(doc(db, 'settings', 'calendar'),
     (d) => cb({ connected: d.data()?.connected ?? false, photos: d.data()?.photos ?? false, error: d.data()?.error ?? null }), onError),
   async connectCalendar() { location.assign((await call<{ url: string }>('calendarConnectUrl')).url); },

@@ -22,7 +22,7 @@ export function Members() {
 
 export function MemberPage() {
   const { uid = '' } = useParams();
-  const { byId, profiles, me } = useClub();
+  const { byId, profiles, me, isLeader } = useClub();
   const p = byId.get(uid);
   if (!profiles) return <Loading />;
   if (!p) return <div className="page"><Empty title="This person isn’t a member"><Link to="/members">All members</Link></Empty></div>;
@@ -33,7 +33,7 @@ export function MemberPage() {
       {p.bio ? <p className="prose lead">{p.bio}</p> : <p className="muted">{p.uid === me.uid ? 'You haven’t' : `${p.displayName} hasn’t`} written an intro yet.</p>}
       {p.genre && <><h2>Favorite genre</h2><p>{p.genre}</p></>}
       {p.topBooks.length > 0 && <><h2>Top {p.topBooks.length === 1 ? 'book' : `${p.topBooks.length} books`}</h2><ol className="top3">{p.topBooks.map((b, i) => <li key={i}><Cover title={b} /></li>)}</ol><p className="sr">{p.topBooks.join(', ')}</p></>}
-      {p.uid === me.uid && <div className="row"><Link className="button" to="/me">Edit my profile</Link><button className="quiet" onClick={() => backend.signOut()}>Sign out</button></div>}
+      {p.uid === me.uid && <div className="row"><Link className="button" to="/me">Edit my profile</Link><button className="quiet" onClick={() => backend.signOut()}>Sign out</button>{!isLeader && <Link to="/leave">Leave the club</Link>}</div>}
     </div>
   );
 }

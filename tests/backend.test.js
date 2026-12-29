@@ -239,6 +239,64 @@ test('the leader can remove a photo, and deleting one in Drive hides it in the a
   assert.equal(parent.trashed, false, 'a new folder is made');
 });
 
+test('a member can leave and ask for their data to be deleted, and their posts stay without a name', async () => {
+  const cara = await signUp('cara');
+  await leader.call('reviewMember', { uid: cara.uid, action: 'approve' });
+  await until(() => guests('Piranesi').includes('cara@example.com'), 'Cara to be invited');
+  await setDoc(doc(cara.db, 'avatars', cara.uid), { data: jpeg });
+  await setDoc(doc(cara.db, `challenges/${cara.uid}/2027/future`), { title: 'Emma', author: 'Jane Austen', year: 1815, cover: null });
+  await setDoc(doc(cara.db, 'progress', `jan_${cara.uid}`), { sessionId: 'jan', uid: cara.uid, percent: 10, updatedAt: serverTimestamp() });
+  await setDoc(doc(cara.db, 'reviews', `nov_${cara.uid}`), { sessionId: 'nov', uid: cara.uid, stars: 5, text: 'Loved it', updatedAt: serverTimestamp() });
+  const post = await addDoc(collection(cara.db, 'threads'), thread(cara.uid));
+  await addDoc(collection(cara.db, `threads/${post.id}/comments`), comment(cara.uid));
+  const cafe = await addDoc(collection(cara.db, 'cafes'), {
+    venue: 'Page & Pour', address: '', lat: 14.5, lng: 121, note: '', suggestedBy: cara.uid, createdAt: serverTimestamp(), votes: { [cara.uid]: true },
+  });
+  await cara.call('addPhoto', { sessionId: 'nov', jpeg });
+  const photo = (await photosOf(ana, 'nov')).find((d) => d.data().authorId === cara.uid);
+  await updateDoc(doc(leader.db, 'sessions', 'nov'), { selectedBy: 'cara', selectedById: cara.uid });
+
+  await assert.rejects(leader.call('leaveClub'), /Leaders can’t leave/);
+  await assert.rejects(leader.call('deleteMember', { uid: cara.uid }), /Remove them/);
+  await assert.rejects(cara.call('requestDeletion'), /Leave the club first/);
+  await cara.call('leaveClub', { deleteData: true });
+  const account = async () => (await getDoc(doc(leader.db, 'users', cara.uid))).data();
+  assert.equal((await account()).status, 'rejected');
+  assert.ok((await account()).deletionRequestedAt);
+  await denied(getDocs(collection(cara.db, 'sessions')));
+  await until(() => !guests('Piranesi').includes('cara@example.com'), 'Cara to be uninvited');
+  await cara.call('requestDeletion', { cancel: true });
+  assert.equal((await account()).deletionRequestedAt, undefined);
+  await cara.call('requestDeletion');
+  assert.ok((await account()).deletionRequestedAt);
+
+  await denied(cara.call('deleteMember', { uid: cara.uid }));
+  await denied(ana.call('deleteMember', { uid: cara.uid }));
+  google.state.files.delete(photo.id); // already gone from Drive, which must not get in the way
+  await leader.call('deleteMember', { uid: cara.uid });
+
+  assert.equal(await account(), undefined);
+  // Reads past the rules, to be sure nothing is left behind.
+  const left = async (path) => (await fetch(`http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer owner' } })).status;
+  for (const path of [`users/${cara.uid}`, `profiles/${cara.uid}`, `avatars/${cara.uid}`, 'usernames/cara', `challenges/${cara.uid}/2027/future`, `progress/jan_${cara.uid}`, `sessions/nov/photos/${photo.id}`]) {
+    assert.equal(await left(path), 404, path);
+  }
+  assert.equal(await left(`reviews/nov_${cara.uid}`), 200);
+  assert.equal(await left(`threads/${post.id}`), 200);
+  assert.equal((await getDocs(collection(ana.db, `threads/${post.id}/comments`))).size, 1);
+  assert.deepEqual((await getDoc(doc(ana.db, 'cafes', cafe.id))).data().votes, {});
+  const nov = (await getDoc(doc(ana.db, 'sessions', 'nov'))).data();
+  assert.deepEqual([nov.selectedBy, nov.selectedById], ['(Deleted member)', null]);
+  await assert.rejects(signInWithEmailAndPassword(visitor().auth, cara.email, PASSWORD));
+  await assert.rejects(cara.call('chooseUsername', { username: 'cara', displayName: 'C', acceptedTerms: true }), /Sign out, then sign in/);
+  // The name is free again, and coming back starts afresh.
+  const again = await signUp('cara');
+  assert.equal(await status(again, again.uid), 'pending');
+
+  // Later tests start without any of this.
+  for (const ref of [doc(leader.db, 'reviews', `nov_${cara.uid}`), doc(leader.db, 'threads', post.id), doc(leader.db, 'cafes', cafe.id)]) await deleteDoc(ref);
+});
+
 test('cancelling a session cancels the event and removes its unused thread', async () => {
   await deleteDoc(doc(leader.db, 'sessions', 'feb'));
   await until(() => events().find((e) => e.summary === 'GReads: Emma')?.status === 'cancelled', 'the cancellation');

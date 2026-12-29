@@ -90,7 +90,7 @@ publishes it. The first time takes several minutes. It finishes by printing your
 
 4. Read the pages at `/privacy` and `/terms` on your new address, and check that you agree with them. They are
    written in `src/pages/Legal.tsx`, and they promise things on your behalf, such as deleting someone's
-   information within 30 days of being asked.
+   information within 30 days of being asked. Requests appear on the **Leader** page.
 5. Give Google the same pages. Open [Branding](https://console.cloud.google.com/auth/branding) and fill in:
 
    | Google asks for | Enter |

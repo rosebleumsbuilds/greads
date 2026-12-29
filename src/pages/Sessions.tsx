@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Book, CalendarSettings, Photo, Session, SessionEdit, SessionSync } from '../backend/types';
-import { Confirm, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
+import { GONE, Confirm, Empty, Field, Loading, Problem, dateOf, monthOf, shortDate, submit, timeOf, toJpeg, useAction, useClub, useLive } from '../ui';
 import bar from '../assets/cafe/counter.webp';
 import heroes from '../assets/cafe/heroes.webp';
 import lamp from '../assets/cafe/lamp.webp';
@@ -131,7 +131,7 @@ function Album({ s }: { s: Session }) {
       {value?.length === 0 && google.value?.photos && <p className="muted">No photos yet. Any member can add some.</p>}
       <ul className="album">{value?.map((p, i) => (
         <li key={p.id}><PhotoImage sessionId={s.id} photo={p} alt={`Photo ${i + 1} from the ${s.book} session`} />
-          <div><small>{byId.get(p.authorId)?.displayName ?? 'Former member'}</small>
+          <div><small>{byId.get(p.authorId)?.displayName ?? GONE}</small>
             {isLeader && <Confirm label="Remove" question="Remove this photo? It goes to the bin in your Google Drive." yes="Remove photo" onYes={() => backend.deletePhoto(s.id, p.id)} />}</div></li>))}</ul>
       {google.value?.photos && <small>Photos can’t be changed or deleted once added. Ask the leader to take one down.</small>}
     </section>

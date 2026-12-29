@@ -48,7 +48,10 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
   a slot with a club book or their own, and only they can see their challenge.
 - **Privacy policy and terms.** Anyone can read them from the bottom of every page. Members accept them once,
   when they join.
-- **Leader's desk.** Leaders approve or remove members, name other leaders, and connect Google.
+- **Leaving.** Members can leave from their profile and ask for their data to be deleted. A leader confirms it,
+  and what stays, such as comments and reviews, is marked "(Deleted member)".
+- **Leader's desk.** Leaders approve or remove members, delete the data of those who ask, name other leaders,
+  and connect Google.
 
 ## Built with
 
@@ -127,6 +130,7 @@ greads/
 | `pages/Guide.tsx` | The meeting guide and question box at the top of a book's thread |
 | `pages/Members.tsx` | Member list, profiles and profile editing |
 | `pages/Admin.tsx` | The leader's desk |
+| `pages/Leave.tsx` | Leaving the club, and asking for your data to be deleted |
 | `pages/Legal.tsx` | The Privacy Policy, the Terms and Conditions, and the links at the bottom of every page |
 | `backend/types.ts` | The data types, and the list of everything a backend must do |
 | `backend/firebase.ts` | The live backend, which talks to Firebase |

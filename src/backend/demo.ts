@@ -15,6 +15,7 @@ const s = {
   accounts: [
     person('rose', 'Rose', 'approved', 'admin'), person('mika', 'Mika Tan'), person('jo.reads', 'Jo Alvarez'),
     person('theo', 'Theo Lim'), person('paperback_pia', 'Pia Cruz'), person('nadia', 'Nadia Khan', 'pending'), person('sam', 'Sam Ortega', 'pending'),
+    { ...person('lena', 'Lena Park', 'rejected'), leftAt: Date.now() - 2 * DAY, deletionRequestedAt: Date.now() - 2 * DAY },
   ],
   profiles: [
     { uid: 'rose', username: 'rose', displayName: 'Rose', bio: '', genre: '', topBooks: [] },
@@ -64,6 +65,7 @@ say('t-s1', 'theo', 'I picked this one. It’s about making games, but really it
 say('t-s1', 'mika', 'Chapter seven. ||I had to put the book down when Marx was shot.|| That’s all I’ll say.', 9, { theo: '😮', 'jo.reads': '😢', paperback_pia: '😮' });
 say('t-s1', 'paperback_pia', 'No spoilers please, I’m on page 40!', 3, { mika: '😂' });
 say('t-s2', 'jo.reads', 'I still think the House was kind to him.', 200, { mika: '❤️' });
+say('t-cafe', 'lena', 'Second Shelf lets you push two tables together.', 72);
 say('t-cafe', 'theo', 'Lantern Coffee has a long table upstairs if you call ahead.', 26, { 'jo.reads': '👍' });
 const ask = (thread: string, authorId: string, text: string, inGuide: boolean) => {
   const list = (s.questions[thread] ??= []); const at = Date.now() - (40 - list.length) * 36e5;
@@ -146,7 +148,15 @@ const backend: Backend = {
   },
   async signInWithGoogle() { s.me = 'mika'; changed(); },
   async sendSignInLink() {}, isSignInLink: () => false, async finishSignInLink() { return true; },
-  async chooseUsername() {}, async acceptTerms() { find(s.me)!.termsAcceptedAt = 1; changed(); }, async resendVerification() {},
+  async chooseUsername() {}, async leaveClub(deleteData) { const a = find(s.me)!; a.status = 'rejected'; a.leftAt = Date.now(); if (deleteData) a.deletionRequestedAt = Date.now(); changed(); },
+  async requestDeletion(cancel) { find(s.me)!.deletionRequestedAt = cancel ? undefined : Date.now(); changed(); },
+  async deleteMember(uid) {
+    s.accounts = s.accounts.filter((a) => a.uid !== uid); s.profiles = s.profiles.filter((p) => p.uid !== uid); s.spots = s.spots.filter((x) => x.uid !== uid);
+    for (const key of Object.keys(s.photos)) s.photos[key] = s.photos[key].filter((p) => p.authorId !== uid);
+    for (const x of s.sessions) if (x.selectedById === uid) { x.selectedBy = '(Deleted member)'; x.selectedById = null; }
+    delete s.challenge[uid]; delete s.avatars[uid]; changed();
+  },
+  async acceptTerms() { find(s.me)!.termsAcceptedAt = 1; changed(); }, async resendVerification() {},
   async refresh() {}, async resetPassword() {},
   async signOut() { s.me = ''; changed(); },
   watchProfiles: (cb) => watch(active, cb),
@@ -224,7 +234,7 @@ const backend: Backend = {
   watchAccounts: (cb) => watch(() => s.accounts.map((a) => ({ ...a })), cb),
   async review(uid, action) {
     const a = find(uid)!;
-    if (action === 'approve') { a.status = 'approved'; if (!s.profiles.some((p) => p.uid === uid)) s.profiles.push({ uid, username: a.username, displayName: a.displayName, bio: '', genre: '', topBooks: [] }); }
+    if (action === 'approve') { a.status = 'approved'; a.leftAt = a.deletionRequestedAt = undefined; if (!s.profiles.some((p) => p.uid === uid)) s.profiles.push({ uid, username: a.username, displayName: a.displayName, bio: '', genre: '', topBooks: [] }); }
     if (action === 'reject') { a.status = 'rejected'; a.role = 'member'; }
     if (action === 'makeLeader') a.role = 'admin'; if (action === 'makeMember') a.role = 'member';
     for (const x of Object.values(s.sync)) if (x.calendar === 'sent') x.invited = active().length;

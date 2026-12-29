@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import backend from '#backend';
 import bar from '../assets/cafe/counter.webp';
 import logo from '../assets/logo-full.webp';
+import { DeletedAndKept } from './Leave';
 import type { Me } from '../backend/types';
-import { Field, Problem, submit, useAction } from '../ui';
+import { Confirm, Field, Problem, submit, useAction } from '../ui';
 
 type Mode = 'signin' | 'register' | 'link' | 'forgot' | 'sent-link' | 'sent-reset';
 
@@ -191,7 +192,14 @@ export function Waiting({ me }: { me: Me }) {
     <Gate>
       {status === 'pending'
         ? <><h2>You’re on the list, {me.account.displayName}</h2><p>Your email is verified. The book club leader will approve you soon, and this page will open by itself when they do.</p></>
-        : <><h2>You don’t have access</h2><p>This account isn’t a member of the book club. If that seems wrong, talk to the book club leader.</p></>}
+        : <>
+          {me.account.leftAt ? <><h2>You’ve left the club</h2><p>Thanks for reading with us. To come back, ask the book club leader to let you in again.</p></>
+            : <><h2>You don’t have access</h2><p>This account isn’t a member of the book club. If that seems wrong, talk to the book club leader.</p></>}
+          {me.account.deletionRequestedAt
+            ? <div className="panel"><p>You’ve asked for your data to be deleted. A leader will do it within 30 days of your request.</p><button className="outline" disabled={busy} onClick={() => run(() => backend.requestDeletion(true))}>Cancel the request</button></div>
+            : <details className="panel"><summary>Ask for my data to be deleted</summary><DeletedAndKept left />
+              <Confirm label="Ask to delete my data" className="" question="Ask a leader to delete your data? You can cancel until they’ve done it." yes="Ask to delete" onYes={() => backend.requestDeletion()} /></details>}
+          <Problem>{error}</Problem></>}
       {leave}
     </Gate>
   );

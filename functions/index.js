@@ -93,6 +93,8 @@ export const register = onCall(async ({ data }) => {
 export const chooseUsername = onCall(async ({ data, auth }) => {
   if (!auth?.token.email) fail('unauthenticated', 'Sign in first.');
   checkAccepted(data);
+  // Someone whose account was just deleted can stay signed in for up to an hour.
+  await getAuth().getUser(auth.uid).catch(() => fail('unauthenticated', 'Sign out, then sign in again.'));
   await createAccount({
     uid: auth.uid, email: auth.token.email.toLowerCase(),
     username: cleanUsername(data?.username), displayName: cleanName(data?.displayName),
@@ -133,7 +135,10 @@ async function advance(auth) {
 
 function approve(tx, account, role) {
   const { displayName, username } = account.data();
-  tx.update(account.ref, { status: 'approved', role, approvedAt: FieldValue.serverTimestamp() });
+  tx.update(account.ref, {
+    status: 'approved', role, approvedAt: FieldValue.serverTimestamp(),
+    leftAt: FieldValue.delete(), deletionRequestedAt: FieldValue.delete(),
+  });
   tx.set(db.doc(`profiles/${account.id}`), { username, active: true, joinedAt: FieldValue.serverTimestamp() }, { merge: true });
   // Only a first approval fills the profile in; a returning member keeps what they wrote.
   if (!account.data().approvedAt) {
@@ -162,6 +167,75 @@ export const reviewMember = onCall(async ({ data, auth }) => {
     } else fail('invalid-argument', 'Unknown action.');
   });
   if (action === 'reject') await getAuth().revokeRefreshTokens(uid);
+  return { ok: true };
+});
+
+// ----------------------------------------------------------------- leaving
+
+/** Access ends at once. Deleting their data is a separate step for a leader, so a mistake can still be undone. */
+export const leaveClub = onCall(async ({ data, auth }) => {
+  await requireMember(auth);
+  await db.runTransaction(async (tx) => {
+    const account = await tx.get(user(auth.uid));
+    if (account.data().role === 'admin') fail('failed-precondition', 'Leaders can’t leave. Ask another leader to remove you as leader first.');
+    tx.update(account.ref, {
+      status: 'rejected', leftAt: FieldValue.serverTimestamp(),
+      ...(data?.deleteData === true && { deletionRequestedAt: FieldValue.serverTimestamp() }),
+    });
+    tx.set(db.doc(`profiles/${auth.uid}`), { active: false }, { merge: true });
+  });
+  return { ok: true };
+});
+
+/** For people who are already out of the club, whether they left or were removed. */
+export const requestDeletion = onCall(async ({ data, auth }) => {
+  if (!auth) fail('unauthenticated', 'Sign in first.');
+  await db.runTransaction(async (tx) => {
+    const account = await tx.get(user(auth.uid));
+    if (account.data()?.status !== 'rejected') fail('failed-precondition', 'Leave the club first.');
+    if (data?.cancel === true) tx.update(account.ref, { deletionRequestedAt: FieldValue.delete() });
+    else if (!account.data().deletionRequestedAt) tx.update(account.ref, { deletionRequestedAt: FieldValue.serverTimestamp() });
+  });
+  return { ok: true };
+});
+
+/**
+ * Deletes what is only about them, and leaves what is part of the club's conversations. Nothing left behind
+ * has their name on it, so the app shows it as "(Deleted member)". The account goes last: if a step fails,
+ * the leader still sees the person in the list and can try again.
+ */
+export const deleteMember = onCall({ secrets: [GOOGLE_CLIENT_SECRET], timeoutSeconds: 300 }, async ({ data, auth }) => {
+  await requireLeader(auth);
+  const uid = data?.uid;
+  if (typeof uid !== 'string' || !/^[\w-]{1,128}$/.test(uid)) fail('invalid-argument', 'Unknown member.');
+  const account = (await user(uid).get()).data();
+  if (!account) return { ok: true };
+  if (account.status !== 'rejected') fail('failed-precondition', 'Remove them from the club first.');
+
+  const sessions = (await db.collection('sessions').get()).docs;
+  for (const session of sessions) {
+    const photos = await session.ref.collection('photos').where('authorId', '==', uid).get();
+    for (const photo of photos.docs) {
+      await drive.binPhoto({ ...google(), id: photo.id }).catch((e) => {
+        if (e instanceof calendar.NotConnected || e.code === 'invalid_grant') fail('failed-precondition', 'Connect Google Drive first, so that their photos can be deleted too.');
+        driveFailed(e);
+      });
+      await photo.ref.delete();
+    }
+    if (session.data().selectedById === uid) await session.ref.update({ selectedBy: '(Deleted member)', selectedById: null });
+  }
+  for (const name of ['suggestions', 'cafes']) {
+    for (const d of (await db.collection(name).get()).docs) {
+      if (uid in (d.data().votes ?? {})) await d.ref.update({ [`votes.${uid}`]: FieldValue.delete() });
+    }
+  }
+  const spots = await db.collection('progress').where('uid', '==', uid).get();
+  await Promise.all(spots.docs.map((d) => d.ref.delete()));
+  await db.recursiveDelete(db.doc(`challenges/${uid}`));
+  const username = account.username.toLowerCase();
+  await Promise.all([`profiles/${uid}`, `avatars/${uid}`, `loginAttempts/${username}`].map((path) => db.doc(path).delete()));
+  await getAuth().deleteUser(uid).catch((e) => { if (e.code !== 'auth/user-not-found') throw e; });
+  await db.batch().delete(db.doc(`usernames/${username}`)).delete(user(uid)).commit();
   return { ok: true };
 });
 

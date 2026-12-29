@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 export const REPO = 'https://github.com/rosebleumsbuilds/greads';
 const MAKER = 'https://github.com/rosebleumsbuilds';
 /** Change this whenever the wording below changes. */
-const UPDATED = 'December 28, 2026';
+const UPDATED = 'December 29, 2026';
 
 // Whoever publishes the app gives these to scripts/setup.sh, so they never sit in the code.
 const env = import.meta.env;
@@ -86,8 +86,16 @@ export function PrivacyPage() {
       <p>Your browser remembers that you’re signed in, and keeps a copy of the app’s own files so it opens faster. If you ask for a sign-in link, it also remembers your email address until you use the link. Google Maps may store its own data when you open a map.</p>
 
       <h2>How long we keep it</h2>
-      <p>We keep your information while you have an account. If a leader removes you from the club, you lose access straight away and your profile is hidden, but your information stays until you ask us to delete it. If a session is deleted from the app, its photos stay in the leader’s Google Drive.</p>
-      <p>Write to us and we’ll delete your account, your profile and what you’ve added within 30 days. Deleted photos can stay in the Google Drive bin for up to 30 more days. We can’t remove copies that other people have already saved, such as an invite on their own calendar.</p>
+      <p>We keep your information while you have an account. If a leader removes you from the club, you lose access straight away and your profile is hidden, but your information stays until you ask us to delete it. The same goes if you leave without asking. If a session is deleted from the app, its photos stay in the leader’s Google Drive.</p>
+
+      <h2>Leaving and deleting your data</h2>
+      <p>To leave, open your profile and choose <strong>Leave the club</strong>. You can ask for your data to be deleted at the same time, or sign in later and ask then. You can also write to us. We’ll do it within 30 days of your request, and you can cancel until it’s done.</p>
+      <ul>
+        <li><strong>What we delete:</strong> your account, including your name, username and email address, your profile and profile picture, your reading challenge, reading progress and votes, and the session photos you added.</li>
+        <li><strong>What stays:</strong> threads you started, your comments, reactions, meeting questions and reviews, and the books and cafes you suggested. These are part of the club’s conversations, so they stay, with “(Deleted member)” in place of your name.</li>
+      </ul>
+      <p>If you’d like any of your threads, comments or reviews removed too, delete them before you leave, or ask us. We don’t edit what other people wrote, so your name may still appear in their posts.</p>
+      <p>Deleted photos can stay in the Google Drive bin for up to 30 more days. Past events on the club’s Google Calendar may still list your email address as a guest. If you want that removed too, ask us. We can’t remove copies that other people have already saved.</p>
 
       <h2>Your choices</h2>
       <ul>
@@ -143,7 +151,7 @@ export function TermsPage() {
       <p>The app includes Google Maps. By using the map, you agree to the <Out to="https://maps.google.com/help/terms_maps.html">Google Maps terms</Out> and the <Out to="https://policies.google.com/privacy">Google Privacy Policy</Out>. Book details come from Open Library and Google Books, and may contain mistakes.</p>
 
       <h2>Leaving</h2>
-      <p>You can stop using GReads at any time, and ask us to delete your account. A leader can remove posts or members that break these terms.</p>
+      <p>You can leave at any time from your profile, and ask for your data to be deleted. Your threads, comments and reviews stay, marked “(Deleted member)”, as the <Link to="/privacy">Privacy Policy</Link> explains. Your permission for us to show them continues after you leave, until they’re deleted. A leader can remove posts or members that break these terms.</p>
 
       <h2>No guarantees</h2>
       <p>GReads is a free app run by volunteers. We provide it as it is, and it may have errors, be unavailable or close down. As far as the law allows, we aren’t liable for losses that come from using it. Nothing here takes away rights the law gives you.</p>
@@ -152,7 +160,7 @@ export function TermsPage() {
       <p>The code is open source under the MIT License, on <Out to={REPO}>GitHub</Out>. That license covers the code only. It doesn’t cover what members post.</p>
 
       <h2>Changes to these terms</h2>
-      <p>If we make an important change, we’ll update this page and tell members before it takes effect. If you don’t agree with it, you can ask us to delete your account.</p>
+      <p>If we make an important change, we’ll update this page and tell members before it takes effect. If you don’t agree with it, you can leave the club.</p>
 
       <h2>Contact us</h2>
       <p>Questions about these terms? Contact {LEADER}: <Contact />.</p>

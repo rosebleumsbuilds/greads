@@ -1,6 +1,8 @@
 export type Status = 'unverified' | 'pending' | 'approved' | 'rejected';
 
-export interface Account { uid: string; email: string; username: string; displayName: string; status: Status; role: 'member' | 'admin'; /** Missing until they accept the terms. */ termsAcceptedAt?: unknown }
+export interface Account { uid: string; email: string; username: string; displayName: string; status: Status; role: 'member' | 'admin'; /** Missing until they accept the terms. */ termsAcceptedAt?: unknown;
+  /** Set when they left by themselves. */ leftAt?: number;
+  /** Set when they asked for their data to be deleted. */ deletionRequestedAt?: number }
 /** Signed-in person. `account` is null until they choose a username. */
 export interface Me { uid: string; email: string; emailVerified: boolean; name: string; account: Account | null }
 
@@ -66,6 +68,10 @@ export interface Backend {
   /** Finishes an emailed link. Returns false when the email address is needed because the link was opened on another device. */
   finishSignInLink(email?: string): Promise<boolean>;
   chooseUsername(p: { username: string; displayName: string; acceptedTerms: true }): Promise<void>;
+  /** Ends your membership at once. Leaders can't. `deleteData` also asks a leader to delete what is about you. */
+  leaveClub(deleteData: boolean): Promise<void>;
+  /** For someone who is already out. */
+  requestDeletion(cancel?: boolean): Promise<void>;
   /** Saved once, for good. */
   acceptTerms(): Promise<void>;
   resendVerification(): Promise<void>;
@@ -145,6 +151,8 @@ export interface Backend {
 
   watchAccounts(cb: (a: Account[]) => void, onError: OnError): Stop;
   review(uid: string, action: ReviewAction): Promise<void>;
+  /** Deletes a removed person's data, for good. Their posts and reviews stay without a name. */
+  deleteMember(uid: string): Promise<void>;
   watchCalendar(cb: (c: CalendarSettings) => void, onError: OnError): Stop;
   connectCalendar(): Promise<void>;
   disconnectCalendar(): Promise<void>;

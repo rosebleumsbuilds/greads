@@ -102,10 +102,13 @@ export function Avatar({ profile, size = 40 }: { profile?: Profile; size?: numbe
   return <img className="avatar" src={src ?? CAST[hash(uid ?? '?') % CAST.length]} alt="" style={{ width: size, height: size }} />;
 }
 
+/** Stands in for anyone who is no longer a member. It doesn't say who asked for their data to be deleted. */
+export const GONE = '(Deleted member)';
+
 export function Author({ uid }: { uid: string | null }) {
   const { byId } = useClub();
   const p = uid ? byId.get(uid) : undefined;
-  return p ? <Link className="author" to={`/members/${p.uid}`}>{p.displayName}</Link> : <span className="author">Former member</span>;
+  return p ? <Link className="author" to={`/members/${p.uid}`}>{p.displayName}</Link> : <span className="author">{GONE}</span>;
 }
 
 export const Problem = ({ children }: { children: ReactNode }) => (children ? <p className="problem" role="alert">{children}</p> : null);
