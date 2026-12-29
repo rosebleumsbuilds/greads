@@ -46,7 +46,16 @@ export function EditProfile() {
   return <ProfileForm p={p} />;
 }
 
-export const GENRES = ['Biography', 'Classics', 'Essays', 'Fantasy', 'Graphic novels', 'Historical fiction', 'Horror', 'Literary fiction', 'Memoir', 'Mystery', 'Nonfiction', 'Poetry', 'Romance', 'Science fiction', 'Thriller', 'Young adult'];
+const GENRES = ['Biography', 'Classics', 'Essays', 'Fantasy', 'Graphic novels', 'Historical fiction', 'Horror', 'Literary fiction', 'Memoir', 'Mystery', 'Nonfiction', 'Poetry', 'Romance', 'Science fiction', 'Thriller', 'Young adult'];
+
+/** A real menu, because suggestions under a text box don't open in every phone app. Keeps a genre someone typed in before it was a menu. */
+export const GenreSelect = ({ value, onChange, required }: { value: string; onChange: (genre: string) => void; required?: boolean }) => (
+  <select required={required} value={value} onChange={(e) => onChange(e.target.value)}>
+    <option value="">{required ? 'Choose one' : 'None chosen'}</option>
+    {value && !GENRES.includes(value) && <option>{value}</option>}
+    {GENRES.map((g) => <option key={g}>{g}</option>)}
+  </select>
+);
 
 function ProfileForm({ p }: { p: Profile }) {
   const nav = useNavigate();
@@ -81,8 +90,7 @@ function ProfileForm({ p }: { p: Profile }) {
         <input required pattern={f.username === p.username ? undefined : USERNAME.pattern} title={USERNAME.hint} autoCapitalize="none" autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.trim() })} />
       </Field>
       <Field label="Short intro" hint={`${600 - f.bio.length} characters left`}><textarea rows={4} maxLength={600} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></Field>
-      <Field label="Favorite genre"><input maxLength={60} list="genres" value={f.genre} onChange={(e) => setF({ ...f, genre: e.target.value })} /></Field>
-      <datalist id="genres">{GENRES.map((g) => <option key={g} value={g} />)}</datalist>
+      <Field label="Favorite genre"><GenreSelect value={f.genre} onChange={(genre) => setF({ ...f, genre })} /></Field>
       <fieldset><legend>Top 3 books</legend>{f.books.map((b, i) => <input key={i} aria-label={`Book ${i + 1}`} maxLength={150} value={b} onChange={(e) => setF({ ...f, books: f.books.map((x, k) => (k === i ? e.target.value : x)) })} />)}</fieldset>
       <Problem>{error}</Problem>
       <div className="row"><button disabled={busy}>Save profile</button><button type="button" className="quiet" onClick={() => nav(-1)}>Cancel</button></div>

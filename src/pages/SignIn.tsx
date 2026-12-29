@@ -8,7 +8,7 @@ import { DeletedAndKept } from './Leave';
 import { Welcome } from './Welcome';
 import type { Me, NewMember } from '../backend/types';
 import { QUESTIONS, USERNAME } from '../join';
-import { GENRES } from './Members';
+import { GenreSelect } from './Members';
 import { Confirm, Field, Problem, submit, useAction } from '../ui';
 
 type Mode = 'signin' | 'register' | 'link' | 'forgot' | 'sent-link' | 'sent-reset';
@@ -54,10 +54,9 @@ const Questions = ({ f, set }: Part) => (
     <legend>Tell us about you</legend>
     <p className="muted">Only the book club’s leaders see your answers.</p>
     {QUESTIONS.map(({ key, ask, max }) => {
-      const input = { required: true, maxLength: max, value: f.answers[key], onChange: (e: { target: { value: string } }) => set({ ...f, answers: { ...f.answers, [key]: e.target.value } }) };
-      return <Field key={key} label={ask}>{key === 'genre' ? <input list="join-genres" {...input} /> : <textarea rows={3} {...input} />}</Field>;
+      const answer = (text: string) => set({ ...f, answers: { ...f.answers, [key]: text } });
+      return <Field key={key} label={ask}>{key === 'genre' ? <GenreSelect required value={f.answers.genre} onChange={answer} /> : <textarea required rows={3} maxLength={max} value={f.answers[key]} onChange={(e) => answer(e.target.value)} />}</Field>;
     })}
-    <datalist id="join-genres">{GENRES.map((g) => <option key={g} value={g} />)}</datalist>
   </fieldset>
 );
 
