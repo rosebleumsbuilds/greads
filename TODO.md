@@ -1,6 +1,6 @@
 # GReads to-do list
 
-Features planned for GReads. Next-book voting, the meeting guide, the club bookshelf, reading progress and the cafe wishlist are done. RSVP is the suggested place to continue.
+Features planned for GReads. Next-book voting, the meeting guide, the club bookshelf, reading progress, the cafe wishlist, the visitor page, and the sign-up questions and usernames are done. RSVP is the suggested place to continue.
 
 | # | Feature | Description | Status | Assigned | Work estimate (in days) | Start date | End date |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -12,8 +12,8 @@ Features planned for GReads. Next-book voting, the meeting guide, the club books
 | 6 | **Quote wall** | Members save favorite lines from each book, shown as small cards. | Not yet started | Unassigned | 2 | | |
 | 7 | **Cafe wishlist** | Members suggest cafes to try next. They appear on the session map with a different pin from places the club has already been. Members say which ones they'd go to, and a leader can plan a session at one. | Done | Claude | 2 | 2026-12-28 | 2026-12-28 |
 | 8 | **Year-end recap** | One shareable page with the year's books, meetups, photos and reading challenge highlights. Members choose whether their photos and challenge are included, because both are private to the club or the member today. | Not yet started | Unassigned | 4 | | |
-| 9 | **Shelf Love for visitors** | People who aren't members see the book the club is reading now, the books it has read with average ratings, and the cafes it has met at by city, under the sign-in form and at `/shelf`, along with an invitation to join. Reviews, individual ratings, members, session dates and street addresses stay private. | In progress | Claude | 1 | 2026-12-29 | |
-| 10 | **Sign-up questions and usernames** | People give a first and last name and answer three questions when they ask to join, and leaders read the answers before approving. Usernames follow clearer rules, and members can change theirs. | In progress | Claude | 1 | 2026-12-29 | |
+| 9 | **Shelf Love for visitors** | People who aren't members see the book the club is reading now, the books it has read with average ratings, and the cafes it has met at by city, under the sign-in form and at `/shelf`, along with an invitation to join. Reviews, individual ratings, members, session dates and street addresses stay private. | Done | Claude | 1 | 2026-12-29 | 2026-12-29 |
+| 10 | **Sign-up questions and usernames** | People give a first and last name and answer three questions when they ask to join, and leaders read the answers before approving. Usernames follow clearer rules, and members can change theirs. | Done | Claude | 1 | 2026-12-29 | 2026-12-29 |
 
 ## How to update this list
 
