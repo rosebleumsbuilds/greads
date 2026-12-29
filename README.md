@@ -30,8 +30,11 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
 - **Club bookshelf.** Every book the club has read stands on a shelf for its year, from January to December.
   Once a session ends, members rate the book from 1 to 5 stars, or admit they didn't finish it, and can add a
   one-line review. Ribbons mark the highest rated book and the most debated one.
-- **A look inside for visitors.** Under the sign-in form, anyone can see the books the club has read, each with its
-  average rating once three members have rated it, and ask to join. Reviews, individual ratings and members stay private.
+- **A look inside for visitors.** Under the sign-in form, anyone can see the book the club is reading now and
+  the books it has read, each with its average rating once three members have rated it, see the cafes it has met at by city, and ask to join. A place
+  shows only after its session, and only if the leader gave it a city. The same page
+  is at `/shelf`, to share as a link. Reviews, individual ratings, members, session dates and
+  street addresses stay private.
 - **Reading progress.** On the home page, members save how far they are through the next book, and their pictures
   stand along a shelf from page one to the end. Nobody appears until they save a spot.
 - **Session map.** Google Maps pins show where the club has met. A pin opens the month, book, date,
@@ -122,7 +125,7 @@ greads/
 | `characters.ts` | The 42 profile characters, with their names and genres |
 | `maps.ts` | Loads Google Maps and draws the pins |
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
-| `pages/Welcome.tsx` | What visitors see under the sign-in form: the books read, what's inside, and an invitation to join |
+| `pages/Welcome.tsx` | What visitors see under the sign-in form and at `/shelf`: the books, what's inside, and an invitation to join |
 | `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
 | `pages/Progress.tsx` | How far members are through the next book, on the home page |
 | `pages/Bookshelf.tsx` | The bookshelf, and the ratings and reviews on a book's session page |

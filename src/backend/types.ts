@@ -15,6 +15,8 @@ export interface SessionEdit {
   selectedById?: string | null;
   startsAt: number; endsAt: number; timeZone: string;
   venue: string; address: string; lat: number | null; lng: number | null; details: string;
+  /** Once the session ends, visitors see the venue's name under this city. Without a city, only members see it. */
+  city?: string;
   /** As in `Book`. Null is a drawn cover someone chose; missing means nobody has chosen one, so it's looked up. */
   cover?: string | null;
 }
@@ -37,9 +39,10 @@ export interface Question { id: string; text: string; authorId: string; createdA
 /** What a member thought of a club book. `stars` is 1 to 5, or null when they didn't finish it. */
 export interface Review { id: string; sessionId: string; uid: string; stars: number | null; text: string; updatedAt: number }
 
-/** A finished book, as people who aren't members see it. `month` is like 2026-09. `average` is null until enough members have rated it. */
-export interface PublicBook { title: string; author: string; cover: string | null; findCover: boolean; month: string; average: number | null }
-export interface PublicShelf { books: PublicBook[] }
+/** A book as people who aren't members see it. `month` is like 2026-09. */
+export interface PublicBook { title: string; author: string; cover: string | null; findCover: boolean; month: string }
+/** `next` is the coming session's book. `average` is null until enough members have rated it. `places` has the most visited first. */
+export interface PublicShelf { next: PublicBook | null; books: (PublicBook & { average: number | null })[]; places: { city: string; cafes: string[] }[] }
 
 /** How far a member is through a session's book, from 0 to 100. */
 export interface Spot { sessionId: string; uid: string; percent: number; updatedAt: number }
@@ -99,7 +102,7 @@ export interface Backend {
   addPhoto(sessionId: string, jpeg: string): Promise<void>;
   deletePhoto(sessionId: string, photoId: string): Promise<void>;
 
-  /** Works without signing in. Oldest first. */
+  /** Works without signing in. Finished books are oldest first. */
   publicShelf(): Promise<PublicShelf>;
   watchReviews(cb: (r: Review[]) => void, onError: OnError): Stop;
   /** Your own, replacing any earlier one. Only once the session has ended. */

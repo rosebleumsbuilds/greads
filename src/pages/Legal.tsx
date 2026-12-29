@@ -62,7 +62,7 @@ export function PrivacyPage() {
       <h2>Who can see it</h2>
       <ul>
         <li><strong>Approved members</strong> can see your name, username, profile, photos, and what you post, rate, suggest and vote for.</li>
-        <li><strong>Anyone who visits the app</strong>, without signing in, can see which books the club has read, the month we met about each one, and its average rating. The average appears only once at least three members have rated the book. Visitors can’t see who rated it, how many did, or anyone’s own rating or review.</li>
+        <li><strong>Anyone who visits the app</strong>, without signing in, can see which books the club has read, the month we met about each one, and its average rating. They can also see which book we’re reading now, and the month we’ll meet about it, but not the date or place. After a session, they can see the name and city of the cafe, unless a leader keeps it private, but not its street address or when we were there. The average appears only once at least three members have rated the book. Visitors can’t see who rated it, how many did, or anyone’s own rating or review.</li>
         <li><strong>Leaders</strong> can also see your email address. Calendar invites hide the guest list from other members.</li>
         <li><strong>Your reading challenge</strong> isn’t shown to anyone else in the app, including leaders.</li>
         <li><strong>Whoever manages the app’s Google project</strong> can reach everything stored in the database, but not your password. They look only when it’s needed to fix a problem or answer a request from you.</li>

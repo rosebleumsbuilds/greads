@@ -131,12 +131,12 @@ service cloud.firestore {
 
     match /sessions/{id} {
       function valid(s) {
-        return s.keys().hasOnly(['book', 'author', 'selectedBy', 'selectedById', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'lat', 'lng', 'details', 'cover'])
+        return s.keys().hasOnly(['book', 'author', 'selectedBy', 'selectedById', 'startsAt', 'endsAt', 'timeZone', 'venue', 'address', 'city', 'lat', 'lng', 'details', 'cover'])
           && filled(s.book, 200) && text(s.author, 200) && text(s.selectedBy, 100)
           && (s.get('selectedById', null) == null || filled(s.selectedById, 128))
           && s.startsAt is timestamp && s.endsAt is timestamp && s.endsAt > s.startsAt
           && filled(s.timeZone, 60)
-          && filled(s.venue, 200) && text(s.address, 400) && text(s.details, 3000)
+          && filled(s.venue, 200) && text(s.address, 400) && text(s.get('city', ''), 100) && text(s.details, 3000)
           && coverRef(s.get('cover', null))
           && ((s.lat == null && s.lng == null)
               || point(s));

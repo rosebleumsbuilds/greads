@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import backend from '#backend';
 import bar from '../assets/cafe/counter.webp';
 import logo from '../assets/logo-full.webp';
+import smallLogo from '../assets/logo.webp';
 import { DeletedAndKept } from './Leave';
 import { Welcome } from './Welcome';
 import type { Me } from '../backend/types';
@@ -54,12 +55,21 @@ export function SignIn() {
   const { busy, error, run, setError } = useAction();
   const go = (m: Mode) => { setError(null); setMode(m); };
   const form = useRef<HTMLElement>(null);
-  const welcome = useRef<HTMLElement>(null);
-  const show = (el: HTMLElement | null) => {
-    el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    el?.focus({ preventScroll: true });
-  };
+  const joining = useRef(false);
+  const nav = useNavigate();
+  const looking = useLocation().pathname === '/shelf'; // members find their own Shelf Love at the same address
+  const join = () => { go('register'); joining.current = true; if (looking) nav('/'); };
+  useEffect(() => { if (looking) window.scrollTo(0, 0); }, [looking]);
+  // Waits until the form has replaced the page the button was on.
+  useEffect(() => {
+    if (!joining.current || !form.current || mode !== 'register') return;
+    joining.current = false;
+    form.current.scrollIntoView(); form.current.focus({ preventScroll: true });
+  }, [mode, looking]);
 
+  if (looking) {
+    return <><header className="top"><Link to="/" className="logo"><img src={smallLogo} alt="GReads" width={712} height={240} /></Link><Link to="/" className="desk">Sign in</Link></header><main><Welcome onJoin={join} /></main></>;
+  }
   if (mode === 'sent-link' || mode === 'sent-reset') {
     return (
       <Gate>
@@ -78,7 +88,7 @@ export function SignIn() {
     <Gate formRef={form}>
       {mode === 'signin' && <div className="panel newcomer">
         <strong>New here?</strong>
-        <div className="row"><button type="button" onClick={() => go('register')}>Ask to join</button><button type="button" className="quiet" onClick={() => show(welcome.current)}>See what we’ve read</button></div>
+        <div className="row"><button type="button" onClick={() => go('register')}>Ask to join</button><Link to="/shelf">See what we’ve read</Link></div>
       </div>}
       {mode === 'signin' && (
         <form onSubmit={submit(() => run(() => backend.signIn(who, password)))}>
@@ -123,7 +133,7 @@ export function SignIn() {
         </form>
       )}
     </Gate>
-    <Welcome ref={welcome} onJoin={() => { go('register'); show(form.current); }} />
+    {mode === 'signin' && <Welcome onJoin={join} />}
     </>
   );
 }

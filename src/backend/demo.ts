@@ -32,7 +32,7 @@ const s = {
     ['s4', 'Rebecca', 'Daphne du Maurier', 'Pia Cruz', -76, 'Second Shelf Cafe', 14.5531, 121.0506, 'Everyone wore black.'],
     ['s5', 'Kindred', 'Octavia E. Butler', 'Theo Lim', -104, 'Kettle & Spine', 14.5842, 121.0563, 'A quiet, serious one.'],
   ].map(([sid, book, author, selectedBy, days, venue, lat, lng, details]) => ({
-    id: sid, book, author, selectedBy, selectedById: { 'Theo Lim': 'theo', 'Mika Tan': 'mika', 'Jo Alvarez': 'jo.reads', 'Pia Cruz': 'paperback_pia' }[selectedBy as string], startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', lat, lng, details,
+    id: sid, book, author, selectedBy, selectedById: { 'Theo Lim': 'theo', 'Mika Tan': 'mika', 'Jo Alvarez': 'jo.reads', 'Pia Cruz': 'paperback_pia' }[selectedBy as string], startsAt: at(days as number, 15), endsAt: at(days as number, 17), timeZone, venue, address: 'Sample address', city: { 'Second Shelf Cafe': 'Taguig', 'Corner Table': 'Mandaluyong', 'Kettle & Spine': 'Pasig', 'Lantern Coffee': 'Makati' }[venue as string], lat, lng, details,
   })) as Session[],
   reviews: [] as Review[],
   spots: ([['paperback_pia', 12], ['theo', 63], ['jo.reads', 80], ['mika', 100]] as const).map(([uid, percent], i): Spot => ({ sessionId: 's1', uid, percent, updatedAt: Date.now() - (i + 1) * 36e5 })),

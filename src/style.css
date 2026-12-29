@@ -291,12 +291,14 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
 .links { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 8px; }
 .links button, .switch button { padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
 
-.gate-form:focus, .welcome:focus { outline: 0; } .gate:has(+ .welcome) { min-height: calc(100dvh - 90px); }
-.newcomer { margin: 0 0 28px; } .newcomer .row { margin-top: 8px; }
+.gate-form:focus { outline: 0; } .gate:has(+ .welcome) { min-height: calc(100dvh - 90px); }
+.newcomer { margin: 0 0 28px; } .newcomer .row { margin-top: 8px; gap: 10px 18px; } .newcomer a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; }
 .welcome.cafe { --stand: 74px; } .welcome .page { padding-bottom: calc(var(--stand) + 50px); }
 .welcome h2 { margin: 0; font-size: clamp(28px, 4.6vw, 40px); } .welcome .year { margin-top: 24px; } .welcome .year h3 { font-size: 26px; }
 .welcome li > strong, .welcome li > span { display: block; } .welcome li > span:last-child { color: var(--soft); }
 .welcome * + h2.tab-title { margin-top: 56px; } .welcome details { margin-top: 20px; }
+.logo + .desk { margin-left: auto; } main > .welcome { min-height: calc(100dvh - 76px); }
+.reading { display: flex; gap: 22px; align-items: center; max-width: 620px; margin-bottom: 48px; } .reading h2, .reading strong { color: var(--wine); } .reading button { margin-top: 8px; background-color: var(--wine); } .reading button:focus-visible { outline-color: var(--navy); }
 .inside { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 22px 32px; margin-top: 20px; }
 .inside li { display: flex; gap: 14px; } .inside p { margin: 4px 0 0; }
 .inside svg { flex: none; width: 48px; height: 48px; padding: 11px; border-radius: 14px; background: var(--wine); color: #fffaf0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
@@ -335,6 +337,7 @@ summary { cursor: pointer; min-height: 44px; padding: 8px 0; }
   .gate-art.cafe { --stand: 34px; padding: 14px 16px 8px; gap: 8px; } .gate-art > img { max-width: 400px; }
   .gate-art h1 img { height: 200px; }
   .marquee, .poster { border-width: 9px; border-radius: 26px; }
+  .reading { padding: 16px; gap: 14px; align-items: flex-start; } .reading .m { width: 96px; }
   .cafe { --stand: 172px; }
   .hero-in { padding: 30px 12px 0; }
   .hero .marquee { flex: 1; padding: 16px 16px 18px; }

@@ -448,7 +448,7 @@ let shelf = { until: 0 };
 export const publicShelf = onCall(async () => {
   if (shelf.until < Date.now()) {
     const [sessions, reviews] = await Promise.all([
-      db.collection('sessions').where('endsAt', '<', Timestamp.now()).get(),
+      db.collection('sessions').get(),
       db.collection('reviews').select('sessionId', 'uid', 'stars', 'updatedAt').get(),
     ]);
     const value = shelfFor(

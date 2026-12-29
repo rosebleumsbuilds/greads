@@ -206,13 +206,13 @@ function Editor({ session }: { session?: Session }) {
   const [f, setF] = useState({
     book: start?.book ?? '', author: start?.author ?? '', selectedBy: start?.selectedBy ?? '',
     date: from?.date ?? '', start: from?.time ?? '15:00', end: session ? toLocal(session.endsAt).time : '17:00',
-    venue: start?.venue ?? '', address: start?.address ?? '', lat: start?.lat ?? null, lng: start?.lng ?? null, details: session?.details ?? '',
+    venue: start?.venue ?? '', address: start?.address ?? '', city: start?.city ?? '', lat: start?.lat ?? null, lng: start?.lng ?? null, details: session?.details ?? '',
   });
   const [known] = useState<Book | null>(() => (start?.book && start.cover !== undefined ? { title: start.book, author: start.author ?? '', year: null, cover: start.cover } : null));
   const covers = useCovers(f.book.trim(), f.author.trim(), known, true);
   const { busy, error, run } = useAction();
   const set = (patch: Partial<typeof f>) => setF((v) => ({ ...v, ...patch }));
-  const text = (key: 'book' | 'author' | 'selectedBy' | 'venue' | 'address' | 'details') => ({ value: f[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
+  const text = (key: 'book' | 'author' | 'selectedBy' | 'venue' | 'address' | 'city' | 'details') => ({ value: f[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
 
   // The name stays free text, but whoever it belongs to gets to run the book's meeting guide.
   const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -232,7 +232,7 @@ function Editor({ session }: { session?: Session }) {
     const edit: SessionEdit = {
       book: f.book.trim(), author: f.author.trim(), selectedBy: f.selectedBy.trim(), selectedById: picker, startsAt, endsAt,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      venue: f.venue.trim(), address: f.address.trim(), lat: f.lat, lng: f.lng, details: f.details.trim(), ...(cover !== undefined && { cover }),
+      venue: f.venue.trim(), address: f.address.trim(), city: f.city.trim(), lat: f.lat, lng: f.lng, details: f.details.trim(), ...(cover !== undefined && { cover }),
     };
     nav(`/sessions/${await backend.saveSession(session?.id ?? null, edit)}`);
   });
@@ -254,6 +254,7 @@ function Editor({ session }: { session?: Session }) {
       <PlacePicker at={f.lat != null && f.lng != null ? { lat: f.lat, lng: f.lng } : null} onPick={set} />
       <Field label="Venue"><input required maxLength={200} {...text('venue')} /></Field>
       <Field label="Address"><input maxLength={400} {...text('address')} /></Field>
+      <Field label="City (optional)" hint="After the session, people who aren’t members can see the venue’s name and city. Leave this empty to keep the place private, such as someone’s home."><input maxLength={100} {...text('city')} /></Field>
       <Field label="Details" hint="What to read, what to bring, anything else"><textarea rows={4} maxLength={3000} {...text('details')} /></Field>
       <Problem>{error}</Problem>
       <div className="row"><button disabled={busy}>{busy ? 'Saving…' : 'Save session'}</button><button type="button" className="quiet" onClick={() => nav(-1)}>Cancel</button></div>

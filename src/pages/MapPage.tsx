@@ -125,7 +125,7 @@ function SuggestCafe({ spots, wishes, onDone }: { spots: Spot[]; wishes: Cafe[];
   return (
     <form onSubmit={submit(save)}>
       <h1>Suggest a cafe</h1>
-      <PlacePicker at={f.at} without="Search for the cafe or tap the map. A suggestion needs a pin." onPick={({ lat, lng, ...found }) => setF((v) => ({ ...v, ...found, at: { lat, lng } }))} />
+      <PlacePicker at={f.at} without="Search for the cafe or tap the map. A suggestion needs a pin." onPick={({ lat, lng, city: _, ...found }) => setF((v) => ({ ...v, ...found, at: { lat, lng } }))} />
       <Problem>{known}</Problem>
       <Field label="Cafe name"><input required maxLength={200} pattern=".*\S.*" value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} /></Field>
       <Field label="Address (optional)"><input maxLength={400} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
@@ -187,12 +187,15 @@ function PreviewMap({ pins, selected, onSelect }: MapProps) {
 // The preview can't search Google, so it offers these instead.
 const SAMPLES = [['Corner Crumb', 14.5601, 121.0581], ['Slow Sip Cafe', 14.5741, 121.0519], ['Bean There', 14.5468, 121.0432]] as const;
 
+const cityOf = (p: google.maps.places.Place) => ['locality', 'postal_town', 'administrative_area_level_3', 'administrative_area_level_2']
+  .map((type) => p.addressComponents?.find((c) => c.types.includes(type))?.longText).find(Boolean) ?? '';
+
 /** Search for the cafe, or tap the map, to set where the pin goes. */
-export function PlacePicker({ at, onPick, without = 'Without a pin, the session won’t show on the map.' }: { at: Point | null; without?: string; onPick: (p: Point & { venue?: string; address?: string }) => void }) {
+export function PlacePicker({ at, onPick, without = 'Without a pin, the session won’t show on the map.' }: { at: Point | null; without?: string; onPick: (p: Point & { venue?: string; address?: string; city?: string }) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const { maps, problem } = useMaps();
   const [text, setText] = useState('');
-  const [results, setResults] = useState<(Point & { venue: string; address: string })[] | null>(null);
+  const [results, setResults] = useState<(Point & { venue: string; address: string; city: string })[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const map = useRef<google.maps.Map | null>(null);
@@ -214,15 +217,15 @@ export function PlacePicker({ at, onPick, without = 'Without a pin, the session 
 
   if (import.meta.env.VITE_DEMO) return (
     <div className="note"><p>In the real app, you search for the cafe on Google Maps here. In this preview, tap a sample cafe instead:</p>
-      <div className="row">{SAMPLES.map(([venue, lat, lng]) => <button key={venue} type="button" className="chip" aria-pressed={at?.lat === lat} onClick={() => onPick({ venue, address: 'Sample address', lat, lng })}>{venue}</button>)}</div></div>
+      <div className="row">{SAMPLES.map(([venue, lat, lng]) => <button key={venue} type="button" className="chip" aria-pressed={at?.lat === lat} onClick={() => onPick({ venue, address: 'Sample address', city: 'Makati', lat, lng })}>{venue}</button>)}</div></div>
   );
 
   const search = async () => {
     if (!maps || !text.trim()) return;
     setBusy(true); setError(null);
     try {
-      const { places } = await maps.places.Place.searchByText({ textQuery: text.trim(), fields: ['displayName', 'formattedAddress', 'location'], maxResultCount: 5, locationBias: map.current?.getZoom()! > 8 ? map.current!.getCenter() : undefined });
-      setResults(places.filter((p) => p.location).map((p) => ({ venue: p.displayName ?? '', address: p.formattedAddress ?? '', lat: p.location!.lat(), lng: p.location!.lng() })));
+      const { places } = await maps.places.Place.searchByText({ textQuery: text.trim(), fields: ['displayName', 'formattedAddress', 'addressComponents', 'location'], maxResultCount: 5, locationBias: map.current?.getZoom()! > 8 ? map.current!.getCenter() : undefined });
+      setResults(places.filter((p) => p.location).map((p) => ({ venue: p.displayName ?? '', address: p.formattedAddress ?? '', city: cityOf(p), lat: p.location!.lat(), lng: p.location!.lng() })));
     } catch (e) { console.error(e); setError('The search didn’t work. You can still tap the map and type the venue yourself.'); }
     finally { setBusy(false); }
   };
