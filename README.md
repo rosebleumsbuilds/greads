@@ -22,7 +22,8 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
 ## Features
 
 - **Joining and approval.** People sign up with a username and password, an emailed link, or Google.
-  They verify their email, then wait for a leader to approve them.
+  They give their first and last name and answer three short questions, verify their email, then wait for a leader to
+  read the answers and approve them. Usernames are unique, and members can change theirs.
 - **Sessions and calendar invites.** A leader adds the book, date, venue and details. Every approved
   member gets a Google Calendar invite, which updates or cancels when the session does.
 - **Next book.** Members suggest books and vote for the ones they'd read. The leader draws a member at
@@ -118,6 +119,7 @@ greads/
 | `ui.tsx` | Shared pieces: avatars, book covers, form fields, dates, photo shrinking |
 | `style.css` | All the styling, including dark mode |
 | `tabs.ts` | The menu's tabs and their names |
+| `join.ts` | The questions people answer when they ask to join, and the rule for usernames |
 | `challenge.ts` | The reading challenge's year, prompts, guide questions and suggested books |
 | `shelf.ts` | Works out each book's average rating and which books win the ribbons |
 | `guide.ts` | The questions asked at every meeting |

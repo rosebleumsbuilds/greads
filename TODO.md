@@ -13,6 +13,7 @@ Features planned for GReads. Next-book voting, the meeting guide, the club books
 | 7 | **Cafe wishlist** | Members suggest cafes to try next. They appear on the session map with a different pin from places the club has already been. Members say which ones they'd go to, and a leader can plan a session at one. | Done | Claude | 2 | 2026-12-28 | 2026-12-28 |
 | 8 | **Year-end recap** | One shareable page with the year's books, meetups, photos and reading challenge highlights. Members choose whether their photos and challenge are included, because both are private to the club or the member today. | Not yet started | Unassigned | 4 | | |
 | 9 | **Shelf Love for visitors** | People who aren't members see the book the club is reading now, the books it has read with average ratings, and the cafes it has met at by city, under the sign-in form and at `/shelf`, along with an invitation to join. Reviews, individual ratings, members, session dates and street addresses stay private. | In progress | Claude | 1 | 2026-12-29 | |
+| 10 | **Sign-up questions and usernames** | People give a first and last name and answer three questions when they ask to join, and leaders read the answers before approving. Usernames follow clearer rules, and members can change theirs. | In progress | Claude | 1 | 2026-12-29 | |
 
 ## How to update this list
 

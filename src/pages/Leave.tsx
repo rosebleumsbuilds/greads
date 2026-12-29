@@ -6,7 +6,7 @@ import { Problem, submit, useAction, useClub } from '../ui';
 /** What deleting someone's data covers. The privacy policy and `deleteMember` in functions/index.js say and do the same. */
 export const DeletedAndKept = ({ left = false }: { left?: boolean }) => (
   <>
-    <p><strong>Deleted:</strong> your account, profile, profile picture, reading challenge, reading progress, votes, and the session photos you added.</p>
+    <p><strong>Deleted:</strong> your account, your answers from when you asked to join, profile, profile picture, reading challenge, reading progress, votes, and the session photos you added.</p>
     <p><strong>Kept, without your name:</strong> threads you started, comments, reactions, meeting questions, reviews, and the books and cafes you suggested. They’ll say “(Deleted member)”. If you’d like any of your threads, comments or reviews gone too, {left ? 'ask a leader' : 'delete them before you leave'}.</p>
   </>
 );

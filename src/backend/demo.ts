@@ -8,21 +8,23 @@ const at = (days: number, hour: number) => { const d = new Date(Date.now() + day
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const id = () => Math.random().toString(36).slice(2, 10);
 
+const NAMES: Record<string, string> = { rose: 'rose_reads', mika: 'mika_tan', 'jo.reads': 'jo_reads', theo: 'theo_lim', sam: 'sam_ortega', lena: 'lena_park' };
 const person = (uid: string, displayName: string, status: Account['status'] = 'approved', role: Account['role'] = 'member'): Account =>
-  ({ uid, displayName, username: uid, email: `${uid}@example.com`, status, role, termsAcceptedAt: uid === 'mika' ? null : 1 }); // Mika shows what earlier members see
+  ({ uid, displayName, firstName: displayName.split(' ')[0], lastName: displayName.split(' ')[1] ?? '', username: NAMES[uid] ?? uid, email: `${uid}@example.com`, status, role, termsAcceptedAt: uid === 'mika' ? null : 1 }); // Mika shows what earlier members see
 
 const s = {
   me: 'rose',
   accounts: [
     person('rose', 'Rose', 'approved', 'admin'), person('mika', 'Mika Tan'), person('jo.reads', 'Jo Alvarez'),
-    person('theo', 'Theo Lim'), person('paperback_pia', 'Pia Cruz'), person('nadia', 'Nadia Khan', 'pending'), person('sam', 'Sam Ortega', 'pending'),
+    person('theo', 'Theo Lim'), person('paperback_pia', 'Pia Cruz'), { ...person('nadia', 'Nadia Khan', 'pending'), answers: { genre: 'Historical fiction', book: 'The Book Thief. It made me notice who gets to tell a story.', hope: 'A reason to finish the books I start, and people to argue with about the endings.' } },
+    { ...person('sam', 'Sam Ortega', 'pending'), answers: { genre: 'Science fiction', book: 'Kindred by Octavia E. Butler.', hope: 'New friends who read, and books I wouldn’t pick for myself.' } },
     { ...person('lena', 'Lena Park', 'rejected'), leftAt: Date.now() - 2 * DAY, deletionRequestedAt: Date.now() - 2 * DAY },
   ],
   profiles: [
-    { uid: 'rose', username: 'rose', displayName: 'Rose', bio: '', genre: '', topBooks: [] },
-    { uid: 'mika', username: 'mika', displayName: 'Mika Tan', bio: 'Reads on the train, cries on the train. Always up for a book with a map in the front.', genre: 'Fantasy', topBooks: ['Piranesi', 'The Fifth Season', 'Howl’s Moving Castle'] },
-    { uid: 'jo.reads', username: 'jo.reads', displayName: 'Jo Alvarez', bio: 'Here for the arguments and the carrot cake.', genre: 'Literary fiction', topBooks: ['Beloved', 'The Remains of the Day', 'Pachinko'] },
-    { uid: 'theo', username: 'theo', displayName: 'Theo Lim', bio: 'Slow reader, strong opinions.', genre: 'Science fiction', topBooks: ['Kindred', 'The Left Hand of Darkness', 'Station Eleven'] },
+    { uid: 'rose', username: 'rose_reads', displayName: 'Rose', bio: '', genre: '', topBooks: [] },
+    { uid: 'mika', username: 'mika_tan', displayName: 'Mika Tan', bio: 'Reads on the train, cries on the train. Always up for a book with a map in the front.', genre: 'Fantasy', topBooks: ['Piranesi', 'The Fifth Season', 'Howl’s Moving Castle'] },
+    { uid: 'jo.reads', username: 'jo_reads', displayName: 'Jo Alvarez', bio: 'Here for the arguments and the carrot cake.', genre: 'Literary fiction', topBooks: ['Beloved', 'The Remains of the Day', 'Pachinko'] },
+    { uid: 'theo', username: 'theo_lim', displayName: 'Theo Lim', bio: 'Slow reader, strong opinions.', genre: 'Science fiction', topBooks: ['Kindred', 'The Left Hand of Darkness', 'Station Eleven'] },
     { uid: 'paperback_pia', username: 'paperback_pia', displayName: 'Pia Cruz', bio: 'I will lend you anything except my copy of Rebecca.', genre: 'Mystery', topBooks: ['Rebecca', 'And Then There Were None', 'The Secret History'] },
   ] as Profile[],
   sessions: [
@@ -129,6 +131,7 @@ const watch = <T,>(read: () => T, cb: (v: T) => void) => {
 };
 const sessionsOf = (t: Thread) => (t.kind === 'book' ? s.sessions.filter((x) => plain(x.book) === plain(t.title)) : []);
 const find = (uid: string) => s.accounts.find((a) => a.uid === uid);
+const taken = (name: string) => s.accounts.some((a) => a.uid !== s.me && a.username.toLowerCase() === name.toLowerCase());
 const active = () => s.profiles.filter((p) => find(p.uid)?.status === 'approved').map((p) => ({ ...p }));
 
 /** The preview's "View as" control. */
@@ -140,16 +143,21 @@ const backend: Backend = {
     return a ? { uid: a.uid, email: a.email, emailVerified: a.status !== 'unverified', name: a.displayName, account: { ...a } } : null;
   }, cb),
   async register(p) {
-    if (find(p.username.toLowerCase())) throw new Error('That username is taken. Try another.');
-    s.accounts.push({ ...person(p.username.toLowerCase(), p.displayName, 'unverified'), email: p.email }); s.me = p.username.toLowerCase(); changed();
+    if (taken(p.username)) throw new Error('That username is taken. Try another.');
+    s.accounts.push({ ...person(p.username.toLowerCase(), `${p.firstName} ${p.lastName}`, 'unverified'), firstName: p.firstName, lastName: p.lastName, username: p.username, answers: p.answers, email: p.email }); s.me = p.username.toLowerCase(); changed();
   },
   async signIn(who) {
-    const a = s.accounts.find((x) => x.uid === who.toLowerCase() || x.email === who); if (!a) throw new Error('In this preview, sign in as “mika” with any password, or register.');
+    const a = s.accounts.find((x) => x.uid === who.toLowerCase() || x.username.toLowerCase() === who.toLowerCase() || x.email === who); if (!a) throw new Error('In this preview, sign in as “mika_tan” with any password, or register.');
     s.me = a.uid; changed();
   },
   async signInWithGoogle() { s.me = 'mika'; changed(); },
   async sendSignInLink() {}, isSignInLink: () => false, async finishSignInLink() { return true; },
-  async chooseUsername() {}, async leaveClub(deleteData) { const a = find(s.me)!; a.status = 'rejected'; a.leftAt = Date.now(); if (deleteData) a.deletionRequestedAt = Date.now(); changed(); },
+  async chooseUsername() {},
+  async changeUsername(username) {
+    if (taken(username)) throw new Error('That username is taken. Try another.');
+    find(s.me)!.username = username; s.profiles.find((p) => p.uid === s.me)!.username = username; changed();
+  },
+  async leaveClub(deleteData) { const a = find(s.me)!; a.status = 'rejected'; a.leftAt = Date.now(); if (deleteData) a.deletionRequestedAt = Date.now(); changed(); },
   async requestDeletion(cancel) { find(s.me)!.deletionRequestedAt = cancel ? undefined : Date.now(); changed(); },
   async deleteMember(uid) {
     s.accounts = s.accounts.filter((a) => a.uid !== uid); s.profiles = s.profiles.filter((p) => p.uid !== uid); s.spots = s.spots.filter((x) => x.uid !== uid);

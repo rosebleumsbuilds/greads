@@ -48,7 +48,8 @@ export function PrivacyPage() {
 
       <h2>What we collect</h2>
       <ul>
-        <li><strong>Your account:</strong> your name, username and email address, whether you’ve been approved, and when you joined and accepted these terms.</li>
+        <li><strong>Your account:</strong> your first and last name, username and email address, whether you’ve been approved, and when you joined and accepted these terms.</li>
+        <li><strong>Your answers when you ask to join:</strong> your favorite genre, a book that influenced you, and what you hope to gain. Leaders use them to decide whether to approve you.</li>
         <li><strong>Your password, if you set one:</strong> Google’s Firebase Authentication handles it. We can’t see it, and it isn’t in the app’s database.</li>
         <li><strong>If you continue with Google:</strong> your name, email address and a link to your Google profile picture. We use the name and email to create your account. The app doesn’t display your Google picture, and signing in gives it no access to your Gmail, calendar, files or contacts.</li>
         <li><strong>Your profile:</strong> your bio, favorite genre, top books, and the photo or character you choose.</li>
@@ -63,7 +64,7 @@ export function PrivacyPage() {
       <ul>
         <li><strong>Approved members</strong> can see your name, username, profile, photos, and what you post, rate, suggest and vote for.</li>
         <li><strong>Anyone who visits the app</strong>, without signing in, can see which books the club has read, the month we met about each one, and its average rating. They can also see which book we’re reading now, and the month we’ll meet about it, but not the date or place. After a session, they can see the name and city of the cafe, unless a leader keeps it private, but not its street address or when we were there. The average appears only once at least three members have rated the book. Visitors can’t see who rated it, how many did, or anyone’s own rating or review.</li>
-        <li><strong>Leaders</strong> can also see your email address. Calendar invites hide the guest list from other members.</li>
+        <li><strong>Leaders</strong> can also see your email address and the answers you gave when you asked to join. Calendar invites hide the guest list from other members.</li>
         <li><strong>Your reading challenge</strong> isn’t shown to anyone else in the app, including leaders.</li>
         <li><strong>Whoever manages the app’s Google project</strong> can reach everything stored in the database, but not your password. They look only when it’s needed to fix a problem or answer a request from you.</li>
       </ul>
@@ -92,7 +93,7 @@ export function PrivacyPage() {
       <h2>Leaving and deleting your data</h2>
       <p>To leave, open your profile and choose <strong>Leave the club</strong>. You can ask for your data to be deleted at the same time, or sign in later and ask then. You can also write to us. We’ll do it within 30 days of your request, and you can cancel until it’s done.</p>
       <ul>
-        <li><strong>What we delete:</strong> your account, including your name, username and email address, your profile and profile picture, your reading challenge, reading progress and votes, and the session photos you added.</li>
+        <li><strong>What we delete:</strong> your account, including your name, username, email address and the answers you gave when you asked to join, your profile and profile picture, your reading challenge, reading progress and votes, and the session photos you added.</li>
         <li><strong>What stays:</strong> threads you started, your comments, reactions, meeting questions and reviews, and the books and cafes you suggested. These are part of the club’s conversations, so they stay, with “(Deleted member)” in place of your name. Your ratings still count in each book’s average.</li>
       </ul>
       <p>If you’d like any of your threads, comments or reviews removed too, delete them before you leave, or ask us. We don’t edit what other people wrote, so your name may still appear in their posts.</p>
@@ -100,7 +101,7 @@ export function PrivacyPage() {
 
       <h2>Your choices</h2>
       <ul>
-        <li>You can edit your profile, and delete your own discussions, comments, reviews and suggestions in the app.</li>
+        <li>You can edit your profile and username, and delete your own discussions, comments, reviews and suggestions in the app.</li>
         <li>To remove a session photo, ask a leader. Members can’t delete photos themselves.</li>
         <li>You can ask us for a copy of your information, or ask us to correct or delete it.</li>
         <li>You can also complain to the data protection authority where you live.</li>

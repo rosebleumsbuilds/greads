@@ -87,6 +87,7 @@ const backend: Backend = {
     return true;
   },
   async chooseUsername(p) { await call('chooseUsername', p); },
+  async changeUsername(username) { await call('changeUsername', { username }); },
   async leaveClub(deleteData) { await call('leaveClub', { deleteData }); },
   async requestDeletion(cancel = false) { await call('requestDeletion', { cancel }); },
   async acceptTerms() { await call('acceptTerms'); },

@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Account, CalendarSettings } from '../backend/types';
+import { QUESTIONS } from '../join';
 import { ago, Avatar, Confirm, Loading, Problem, useAction, useClub, useLive } from '../ui';
 
 const RESULT: Record<string, string> = {
@@ -25,7 +26,7 @@ export function Admin({ accounts, error }: { accounts?: Account[]; error?: strin
       <h1>Leader’s desk</h1>
       {result && <p className="note" role="status">{result}</p>}
       <h2>Waiting for approval</h2>
-      {pending.length ? <ul className="accounts">{pending.map((a) => <li key={a.uid}><Person a={a} /><div className="row"><Do uid={a.uid} action="approve">Approve</Do><Do uid={a.uid} action="reject" quiet>Decline</Do></div></li>)}</ul>
+      {pending.length ? <ul className="accounts">{pending.map((a) => <li key={a.uid}><Person a={a} /><div className="row"><Do uid={a.uid} action="approve">Approve</Do><Do uid={a.uid} action="reject" quiet>Decline</Do></div><AnswersOf a={a} open /></li>)}</ul>
         : <p className="muted">Nobody is waiting.</p>}
       {unverified.length > 0 && <p className="muted">{unverified.length} {unverified.length > 1 ? 'people haven’t' : 'person hasn’t'} verified their email yet.</p>}
       {asked.length > 0 && <>
@@ -41,8 +42,8 @@ export function Admin({ accounts, error }: { accounts?: Account[]; error?: strin
             {a.role === 'admin' ? <Do uid={a.uid} action="makeMember" quiet>Remove as leader</Do>
               : <Confirm label="Make leader" className="quiet" question={`Make ${a.displayName} a leader? They can then approve people, edit sessions and delete posts.`} yes="Make leader" onYes={() => backend.review(a.uid, 'makeLeader')} />}
             <Confirm label="Remove" question={`Remove ${a.displayName}? They lose access straight away and their calendar invites are withdrawn.`} yes="Remove member" onYes={() => backend.review(a.uid, 'reject')} />
-          </div>}</li>))}</ul>
-      {rejected.length > 0 && <><h2>Declined, removed or left</h2><ul className="accounts">{rejected.map((a) => <li key={a.uid}><Person a={a} /><div className="row"><Do uid={a.uid} action="approve" quiet>Let in</Do><DeleteData a={a} quiet /></div></li>)}</ul></>}
+          </div>}<AnswersOf a={a} /></li>))}</ul>
+      {rejected.length > 0 && <><h2>Declined, removed or left</h2><ul className="accounts">{rejected.map((a) => <li key={a.uid}><Person a={a} /><div className="row"><Do uid={a.uid} action="approve" quiet>Let in</Do><DeleteData a={a} quiet /></div><AnswersOf a={a} /></li>)}</ul></>}
     </div>
   );
 }
@@ -51,6 +52,12 @@ const DeleteData = ({ a, quiet }: { a: Account; quiet?: boolean }) => (
   <Confirm label="Delete their data" className={quiet ? 'quiet' : ''} yes="Delete for good" onYes={() => backend.deleteMember(a.uid)}
     question={`Delete ${a.displayName}’s account, profile and session photos? Their threads, comments and reviews stay, marked “(Deleted member)”. This can’t be undone.`} />
 );
+
+/** What they wrote when they asked to join. People who joined before the questions have none. */
+const AnswersOf = ({ a, open }: { a: Account; open?: boolean }) => (a.answers ? (
+  <details className="answers" open={open}><summary>{a.firstName || a.displayName}’s answers</summary>
+    <dl>{QUESTIONS.map(({ key, ask }) => <div key={key}><dt>{ask}</dt><dd>{a.answers![key]}</dd></div>)}</dl></details>
+) : null);
 
 const Person = ({ a, note }: { a: Account; note?: string }) => <div className="person"><strong>{a.displayName}{a.role === 'admin' && ', leader'}</strong><span>@{a.username}</span><span>{a.email}</span>{note && <span>{note}</span>}</div>;
 

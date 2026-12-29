@@ -1,6 +1,11 @@
 export type Status = 'unverified' | 'pending' | 'approved' | 'rejected';
 
-export interface Account { uid: string; email: string; username: string; displayName: string; status: Status; role: 'member' | 'admin'; /** Missing until they accept the terms. */ termsAcceptedAt?: unknown;
+/** What someone told the leader when they asked to join. Only they and leaders can read it. */
+export interface Answers { genre: string; book: string; hope: string }
+export interface NewMember { username: string; firstName: string; lastName: string; answers: Answers; acceptedTerms: true }
+export interface Account { uid: string; email: string; username: string; displayName: string;
+  /** Missing for accounts made before these were asked. */ firstName?: string; lastName?: string; answers?: Answers;
+  status: Status; role: 'member' | 'admin'; /** Missing until they accept the terms. */ termsAcceptedAt?: unknown;
   /** Set when they left by themselves. */ leftAt?: number;
   /** Set when they asked for their data to be deleted. */ deletionRequestedAt?: number }
 /** Signed-in person. `account` is null until they choose a username. */
@@ -67,14 +72,16 @@ type OnError = (e: Error) => void;
 
 export interface Backend {
   watchMe(cb: (me: Me | null) => void): Stop;
-  register(p: { email: string; username: string; displayName: string; password: string; acceptedTerms: true }): Promise<void>;
+  register(p: NewMember & { email: string; password: string }): Promise<void>;
   signIn(identifier: string, password: string): Promise<void>;
   signInWithGoogle(): Promise<void>;
   sendSignInLink(email: string): Promise<void>;
   isSignInLink(): boolean;
   /** Finishes an emailed link. Returns false when the email address is needed because the link was opened on another device. */
   finishSignInLink(email?: string): Promise<boolean>;
-  chooseUsername(p: { username: string; displayName: string; acceptedTerms: true }): Promise<void>;
+  chooseUsername(p: NewMember): Promise<void>;
+  /** Your own. Fails if another member has it. */
+  changeUsername(username: string): Promise<void>;
   /** Ends your membership at once. Leaders can't. `deleteData` also asks a leader to delete what is about you. */
   leaveClub(deleteData: boolean): Promise<void>;
   /** For someone who is already out. */

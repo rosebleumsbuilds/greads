@@ -5,7 +5,7 @@ import {
 } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { startFakeGoogle } from './fake-google.js';
-import { signUp, visitor, until, denied, closeAll, verify, PASSWORD, PROJECT } from './helpers.js';
+import { signUp, joining, visitor, until, denied, closeAll, verify, PASSWORD, PROJECT } from './helpers.js';
 
 let google, leader, ana, outsider;
 const jpeg = 'data:image/jpeg;base64,/9j/4AAQ';
@@ -39,11 +39,14 @@ test('the leader is approved after verifying the configured email, and not befor
 
 test('usernames are unique whatever the capitals, and bad input is refused', async () => {
   const v = visitor();
-  const good = { username: 'someone', displayName: 'S', email: 's@example.com', password: PASSWORD, acceptedTerms: true };
+  const good = { ...joining('someone'), email: 's@example.com', password: PASSWORD };
   await assert.rejects(v.call('register', { ...good, username: 'LEADER' }), /taken/);
   await assert.rejects(v.call('register', { ...good, email: 'leader@example.com' }), /already has an account/);
   await assert.rejects(v.call('register', { ...good, password: 'short' }), /at least 10/);
-  await assert.rejects(v.call('register', { ...good, username: '../x' }), /Usernames are/);
+  for (const username of ['../x', 'four', '1reader', 'dot.name', 'dash-name', 'a'.repeat(21)]) await assert.rejects(v.call('register', { ...good, username }), /Usernames are/, username);
+  for (const lastName of ['', '  ', undefined]) await assert.rejects(v.call('register', { ...good, lastName }), /first and last name/);
+  await assert.rejects(v.call('register', { ...good, answers: { ...good.answers, hope: ' ' } }), /all three questions/);
+  await assert.rejects(v.call('register', { ...good, answers: { ...good.answers, book: 'x'.repeat(301) } }), /under 300/);
   await assert.rejects(v.call('register', { ...good, acceptedTerms: undefined }), /Accept the Terms/);
 });
 
@@ -64,7 +67,11 @@ test('the leader approves, and an unverified person cannot be approved', async (
   await leader.call('reviewMember', { uid: ana.uid, action: 'approve' });
   assert.equal(await status(ana, ana.uid), 'approved');
   const { docs } = await getDocs(query(collection(ana.db, 'profiles'), where('active', '==', true)));
-  assert.deepEqual(docs.map((d) => d.data().username).sort(), ['ana', 'leader']);
+  assert.deepEqual(docs.map((d) => d.data().username).sort(), ['ana_reads', 'leader']);
+  assert.ok(!JSON.stringify(docs.map((d) => d.data())).includes('Friends'), 'other members must not see anyone’s answers');
+  const account = (await getDoc(doc(leader.db, 'users', ana.uid))).data();
+  assert.deepEqual([account.firstName, account.lastName, account.displayName, account.answers.hope], ['ana', 'Reader', 'ana Reader', 'Friends']);
+  await denied(getDoc(doc(ana.db, 'users', leader.uid)));
   assert.ok(!JSON.stringify(docs.map((d) => d.data())).includes('@'), 'profiles must not contain emails');
   outsider = await signUp('outsider', { verified: false });
   await assert.rejects(leader.call('reviewMember', { uid: outsider.uid, action: 'approve' }), /verified/);
@@ -91,11 +98,29 @@ test('a member from before there were terms accepts them once before seeing anyt
 
 test('signing in by username works, hides emails, and locks after repeated failures', async () => {
   const v = visitor();
-  const { email } = await v.call('loginWithUsername', { username: 'Ana', password: PASSWORD });
+  const { email } = await v.call('loginWithUsername', { username: 'Ana_Reads', password: PASSWORD });
   await signInWithEmailAndPassword(v.auth, email, PASSWORD);
   await assert.rejects(v.call('loginWithUsername', { username: 'nobody', password: 'x' }), /don’t match/);
   for (let i = 0; i < 8; i++) await assert.rejects(v.call('loginWithUsername', { username: 'outsider', password: 'wrong' }), /don’t match/);
   await assert.rejects(v.call('loginWithUsername', { username: 'outsider', password: PASSWORD }), /Too many tries/);
+});
+
+test('members change their own username, as long as it’s free and follows the rules', async () => {
+  const named = async (db = ana.db) => [(await getDoc(doc(db, 'profiles', ana.uid))).data().username, (await getDoc(doc(db, 'users', ana.uid))).data().username];
+  const signIn = (username) => visitor().call('loginWithUsername', { username, password: PASSWORD });
+  await assert.rejects(ana.call('changeUsername', { username: 'LEADER' }), /taken/);
+  await assert.rejects(ana.call('changeUsername', { username: '2fast' }), /Usernames are/);
+  await denied(outsider.call('changeUsername', { username: 'sneaky' }));
+  await ana.call('changeUsername', { username: 'ANA_reads' }); // only the capitals
+  assert.deepEqual(await named(), ['ANA_reads', 'ANA_reads']);
+  await ana.call('changeUsername', { username: 'ana_2027' });
+  assert.deepEqual(await named(), ['ana_2027', 'ana_2027']);
+  assert.equal((await signIn('ana_2027')).email, ana.email);
+  await assert.rejects(signIn('ana_reads'), /don’t match/);
+  // Two people after the same free name: exactly one gets it. The old name is free again too.
+  const tries = await Promise.allSettled([ana.call('changeUsername', { username: 'ana_reads' }), leader.call('changeUsername', { username: 'ana_reads' })]);
+  assert.equal(tries.filter((t) => t.status === 'fulfilled').length, 1);
+  await Promise.all([[ana, 'ana_final'], [leader, 'the_leader']].map(([v, username]) => v.call('changeUsername', { username })));
 });
 
 test('members edit only their own profile and photo, within limits', async () => {
@@ -202,7 +227,7 @@ test('members add photos to the leader’s Drive, all in one folder per session'
   assert.deepEqual(folders[1].parents, [folders[0].id]);
   const saved = driveFiles().filter((f) => f.content);
   assert.ok(saved.every((f) => f.parents[0] === folders[1].id));
-  assert.ok(saved.some((f) => f.name.endsWith('Kindred, by ana.jpg')));
+  assert.ok(saved.some((f) => f.name.endsWith('Kindred, by ana Reader.jpg')));
   const [first] = await photosOf(ana, 'nov');
   assert.equal((await ana.call('getPhoto', { sessionId: 'nov', photoId: first.id })).jpeg, jpeg);
 });
@@ -278,7 +303,7 @@ test('a member can leave and ask for their data to be deleted, and their posts s
   assert.equal(await account(), undefined);
   // Reads past the rules, to be sure nothing is left behind.
   const left = async (path) => (await fetch(`http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer owner' } })).status;
-  for (const path of [`users/${cara.uid}`, `profiles/${cara.uid}`, `avatars/${cara.uid}`, 'usernames/cara', `challenges/${cara.uid}/2027/future`, `progress/jan_${cara.uid}`, `sessions/nov/photos/${photo.id}`]) {
+  for (const path of [`users/${cara.uid}`, `profiles/${cara.uid}`, `avatars/${cara.uid}`, 'usernames/cara_reads', `challenges/${cara.uid}/2027/future`, `progress/jan_${cara.uid}`, `sessions/nov/photos/${photo.id}`]) {
     assert.equal(await left(path), 404, path);
   }
   assert.equal(await left(`reviews/nov_${cara.uid}`), 200);
@@ -288,7 +313,7 @@ test('a member can leave and ask for their data to be deleted, and their posts s
   const nov = (await getDoc(doc(ana.db, 'sessions', 'nov'))).data();
   assert.deepEqual([nov.selectedBy, nov.selectedById], ['(Deleted member)', null]);
   await assert.rejects(signInWithEmailAndPassword(visitor().auth, cara.email, PASSWORD));
-  await assert.rejects(cara.call('chooseUsername', { username: 'cara', displayName: 'C', acceptedTerms: true }), /Sign out, then sign in/);
+  await assert.rejects(cara.call('chooseUsername', joining('cara')), /Sign out, then sign in/);
   // The name is free again, and coming back starts afresh.
   const again = await signUp('cara');
   assert.equal(await status(again, again.uid), 'pending');

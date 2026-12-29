@@ -33,15 +33,26 @@ const MIN_PASSWORD = 10;
 
 function cleanUsername(value) {
   const username = String(value ?? '').trim();
-  if (!/^[A-Za-z0-9_.]{3,20}$/.test(username)) {
-    fail('invalid-argument', 'Usernames are 3 to 20 letters, numbers, dots or underscores.');
+  if (!/^[A-Za-z_][A-Za-z0-9_]{4,19}$/.test(username)) {
+    fail('invalid-argument', 'Usernames are 5 to 20 letters, numbers or underscores, and can’t start with a number.');
   }
   return username;
 }
-function cleanName(value) {
-  const name = String(value ?? '').trim();
-  if (!name || name.length > 60) fail('invalid-argument', 'Enter your name, up to 60 characters.');
-  return name;
+/** The name members see starts out as the first and last name together. They can change it in their profile. */
+function cleanNames(data) {
+  const [firstName, lastName] = ['firstName', 'lastName'].map((key) => String(data?.[key] ?? '').trim().replace(/\s+/g, ' '));
+  if (!firstName || !lastName) fail('invalid-argument', 'Enter your first and last name. If you don’t see both boxes, refresh this page.');
+  if (firstName.length > 30 || lastName.length > 29) fail('invalid-argument', 'That name is too long. Shorten it a little.');
+  return { firstName, lastName, displayName: `${firstName} ${lastName}` };
+}
+const ANSWERS = { genre: 60, book: 300, hope: 500 }; // the longest each can be
+function cleanAnswers(data) {
+  return Object.fromEntries(Object.entries(ANSWERS).map(([key, max]) => {
+    const answer = String(data?.answers?.[key] ?? '').trim();
+    if (!answer) fail('invalid-argument', 'Answer all three questions. If you don’t see them, refresh this page.');
+    if (answer.length > max) fail('invalid-argument', `Keep that answer under ${max} characters.`);
+    return [key, answer];
+  }));
 }
 function cleanEmail(value) {
   const email = String(value ?? '').trim().toLowerCase();
@@ -54,7 +65,7 @@ function checkAccepted(data) {
 }
 
 /** Reserves the username and creates the account record in one step, so two people can't take the same name. */
-async function createAccount({ uid, email, username, displayName }) {
+async function createAccount({ uid, email, username, names, answers }) {
   await db.runTransaction(async (tx) => {
     const nameRef = db.doc(`usernames/${username.toLowerCase()}`);
     const [name, account] = await Promise.all([tx.get(nameRef), tx.get(user(uid))]);
@@ -62,7 +73,7 @@ async function createAccount({ uid, email, username, displayName }) {
     if (name.exists) fail('already-exists', 'That username is taken. Try another.');
     tx.set(nameRef, { uid });
     tx.set(user(uid), {
-      email, username, displayName, status: 'unverified', role: 'member',
+      email, username, ...names, answers, status: 'unverified', role: 'member',
       createdAt: FieldValue.serverTimestamp(), termsAcceptedAt: FieldValue.serverTimestamp(),
     });
   });
@@ -71,7 +82,8 @@ async function createAccount({ uid, email, username, displayName }) {
 export const register = onCall(async ({ data }) => {
   checkAccepted(data);
   const username = cleanUsername(data?.username);
-  const displayName = cleanName(data?.displayName);
+  const names = cleanNames(data);
+  const answers = cleanAnswers(data);
   const email = cleanEmail(data?.email);
   const password = String(data?.password ?? '');
   if (password.length < MIN_PASSWORD) fail('invalid-argument', `Use a password of at least ${MIN_PASSWORD} characters.`);
@@ -79,13 +91,13 @@ export const register = onCall(async ({ data }) => {
   if ((await db.doc(`usernames/${username.toLowerCase()}`).get()).exists) fail('already-exists', 'That username is taken. Try another.');
 
   let created;
-  try { created = await getAuth().createUser({ email, password, displayName }); }
+  try { created = await getAuth().createUser({ email, password, displayName: names.displayName }); }
   catch (e) {
     if (e.code === 'auth/email-already-exists') fail('already-exists', 'That email already has an account. Sign in instead, or reset your password.');
     if (e.code === 'auth/invalid-password') fail('invalid-argument', 'Choose a stronger password.');
     throw e;
   }
-  try { await createAccount({ uid: created.uid, email, username, displayName }); }
+  try { await createAccount({ uid: created.uid, email, username, names, answers }); }
   catch (e) { await getAuth().deleteUser(created.uid); throw e; }
   return { ok: true };
 });
@@ -98,9 +110,29 @@ export const chooseUsername = onCall(async ({ data, auth }) => {
   await getAuth().getUser(auth.uid).catch(() => fail('unauthenticated', 'Sign out, then sign in again.'));
   await createAccount({
     uid: auth.uid, email: auth.token.email.toLowerCase(),
-    username: cleanUsername(data?.username), displayName: cleanName(data?.displayName),
+    username: cleanUsername(data?.username), names: cleanNames(data), answers: cleanAnswers(data),
   });
   if (auth.token.email_verified) await advance(auth);
+  return { ok: true };
+});
+
+/** Swaps the reserved name in one step, so nobody can end up with two names, or two people with one. */
+export const changeUsername = onCall(async ({ data, auth }) => {
+  await requireMember(auth);
+  const username = cleanUsername(data?.username);
+  await db.runTransaction(async (tx) => {
+    const nameRef = db.doc(`usernames/${username.toLowerCase()}`);
+    const [name, account] = await Promise.all([tx.get(nameRef), tx.get(user(auth.uid))]);
+    if (name.exists && name.data().uid !== auth.uid) fail('already-exists', 'That username is taken. Try another.');
+    const old = account.data().username.toLowerCase();
+    if (old !== username.toLowerCase()) {
+      tx.set(nameRef, { uid: auth.uid });
+      tx.delete(db.doc(`usernames/${old}`));
+      tx.delete(db.doc(`loginAttempts/${old}`));
+    }
+    tx.update(account.ref, { username });
+    tx.update(db.doc(`profiles/${auth.uid}`), { username });
+  });
   return { ok: true };
 });
 
@@ -259,6 +291,7 @@ const WINDOW_MS = 15 * 60 * 1000;
 export const loginWithUsername = onCall(async ({ data }) => {
   const username = String(data?.username ?? '').trim().toLowerCase();
   const password = String(data?.password ?? '');
+  // Wider than the rule for new usernames, so that people who chose theirs before it can still sign in.
   if (!/^[a-z0-9_.]{3,20}$/.test(username) || !password || password.length > 200) fail('unauthenticated', SIGN_IN_FAILED);
 
   const attempts = db.doc(`loginAttempts/${username}`);

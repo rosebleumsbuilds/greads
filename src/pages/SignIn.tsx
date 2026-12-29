@@ -6,7 +6,9 @@ import logo from '../assets/logo-full.webp';
 import smallLogo from '../assets/logo.webp';
 import { DeletedAndKept } from './Leave';
 import { Welcome } from './Welcome';
-import type { Me } from '../backend/types';
+import type { Me, NewMember } from '../backend/types';
+import { QUESTIONS, USERNAME } from '../join';
+import { GENRES } from './Members';
 import { Confirm, Field, Problem, submit, useAction } from '../ui';
 
 type Mode = 'signin' | 'register' | 'link' | 'forgot' | 'sent-link' | 'sent-reset';
@@ -26,6 +28,37 @@ function Gate({ children, formRef }: { children: React.ReactNode; formRef?: Ref<
 
 const Agree = () => (
   <label className="agree"><input required type="checkbox" /><span>I’ve read and accept the <Link to="/terms">Terms and Conditions</Link> and <Link to="/privacy">Privacy Policy</Link>.</span></label>
+);
+
+const EMPTY = { username: '', firstName: '', lastName: '', answers: { genre: '', book: '', hope: '' } };
+type Joining = Omit<NewMember, 'acceptedTerms'>;
+/** Spaces alone would get past the browser's own check. */
+const tidy = (f: Joining): NewMember => ({
+  username: f.username.trim(), firstName: f.firstName.trim(), lastName: f.lastName.trim(), acceptedTerms: true,
+  answers: { genre: f.answers.genre.trim(), book: f.answers.book.trim(), hope: f.answers.hope.trim() },
+});
+interface Part { f: Joining; set: (f: Joining) => void }
+
+const Names = ({ f, set }: Part) => (
+  <>
+    <div className="three">
+      <Field label="First name"><input required maxLength={30} pattern=".*\S.*" autoComplete="given-name" value={f.firstName} onChange={(e) => set({ ...f, firstName: e.target.value })} /></Field>
+      <Field label="Last name"><input required maxLength={29} pattern=".*\S.*" autoComplete="family-name" value={f.lastName} onChange={(e) => set({ ...f, lastName: e.target.value })} /></Field>
+    </div>
+    <Field label="Username" hint={USERNAME.hint}><input required pattern={USERNAME.pattern} title={USERNAME.hint} autoComplete="username" autoCapitalize="none" value={f.username} onChange={(e) => set({ ...f, username: e.target.value })} /></Field>
+  </>
+);
+
+const Questions = ({ f, set }: Part) => (
+  <fieldset className="questions">
+    <legend>Tell us about you</legend>
+    <p className="muted">Only the book club’s leaders see your answers.</p>
+    {QUESTIONS.map(({ key, ask, max }) => {
+      const input = { required: true, maxLength: max, value: f.answers[key], onChange: (e: { target: { value: string } }) => set({ ...f, answers: { ...f.answers, [key]: e.target.value } }) };
+      return <Field key={key} label={ask}>{key === 'genre' ? <input list="join-genres" {...input} /> : <textarea rows={3} {...input} />}</Field>;
+    })}
+    <datalist id="join-genres">{GENRES.map((g) => <option key={g} value={g} />)}</datalist>
+  </fieldset>
 );
 
 /** For members who joined before there were terms. Everyone else accepts them on the way in. */
@@ -50,8 +83,7 @@ export function SignIn() {
   const [who, setWho] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  const [joiner, setJoiner] = useState<Joining>(EMPTY);
   const { busy, error, run, setError } = useAction();
   const go = (m: Mode) => { setError(null); setMode(m); };
   const form = useRef<HTMLElement>(null);
@@ -105,15 +137,13 @@ export function SignIn() {
         </form>
       )}
       {mode === 'register' && (
-        <form onSubmit={submit(() => run(() => backend.register({ email, username, displayName: displayName.trim(), password, acceptedTerms: true })))}>
+        <form onSubmit={submit(() => run(() => backend.register({ ...tidy(joiner), email, password })))}>
           <h2>Ask to join</h2>
           <p className="muted">You’ll verify your email, then the book club leader approves you.</p>
-          <Field label="Your name"><input required maxLength={60} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
-          <Field label="Username" hint="3 to 20 letters, numbers, dots or underscores">
-            <input required pattern="[A-Za-z0-9_.]{3,20}" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
-          </Field>
+          <Names f={joiner} set={setJoiner} />
           <Field label="Email" hint="Session invites go here"><input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           <Field label="Password" hint="At least 10 characters"><input required type="password" minLength={10} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Questions f={joiner} set={setJoiner} />
           <Agree />
           <Problem>{error}</Problem>
           <button className="wide" disabled={busy}>Create account</button>
@@ -163,8 +193,8 @@ export function FinishLink({ onDone }: { onDone: () => void }) {
 
 /** Everything between signing in and being a member. */
 export function Waiting({ me }: { me: Me }) {
-  const [username, setUsername] = useState('');
-  const [displayName, setDisplayName] = useState(me.name);
+  // Google gives one full name, so the last word is only a guess at the last name.
+  const [joiner, setJoiner] = useState<Joining>(() => { const words = me.name.trim().split(/\s+/); const lastName = words.length > 1 ? words.pop()! : ''; return { ...EMPTY, firstName: words.join(' '), lastName }; });
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useAction();
   const status = me.account?.status;
@@ -183,13 +213,11 @@ export function Waiting({ me }: { me: Me }) {
   if (!me.account) {
     return (
       <Gate>
-        <form onSubmit={submit(() => run(async () => { await backend.chooseUsername({ username, displayName: displayName.trim(), acceptedTerms: true }); }))}>
-          <h2>Choose your username</h2>
+        <form onSubmit={submit(() => run(() => backend.chooseUsername(tidy(joiner))))}>
+          <h2>Ask to join</h2>
           <p className="muted">Signed in as {me.email}. The book club leader approves you next.</p>
-          <Field label="Your name"><input required maxLength={60} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
-          <Field label="Username" hint="3 to 20 letters, numbers, dots or underscores">
-            <input required pattern="[A-Za-z0-9_.]{3,20}" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
-          </Field>
+          <Names f={joiner} set={setJoiner} />
+          <Questions f={joiner} set={setJoiner} />
           <Agree />
           <Problem>{error}</Problem>
           <button className="wide" disabled={busy}>Ask to join</button>

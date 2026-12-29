@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import backend from '#backend';
 import type { Profile } from '../backend/types';
 import { CHARACTERS } from '../characters';
+import { USERNAME } from '../join';
 import { Avatar, Cover, Empty, Field, Loading, Problem, TabTitle, forgetAvatar, submit, toJpeg, useAction, useClub } from '../ui';
 
 export function Members() {
@@ -45,11 +46,11 @@ export function EditProfile() {
   return <ProfileForm p={p} />;
 }
 
-const GENRES = ['Biography', 'Classics', 'Essays', 'Fantasy', 'Graphic novels', 'Historical fiction', 'Horror', 'Literary fiction', 'Memoir', 'Mystery', 'Nonfiction', 'Poetry', 'Romance', 'Science fiction', 'Thriller', 'Young adult'];
+export const GENRES = ['Biography', 'Classics', 'Essays', 'Fantasy', 'Graphic novels', 'Historical fiction', 'Horror', 'Literary fiction', 'Memoir', 'Mystery', 'Nonfiction', 'Poetry', 'Romance', 'Science fiction', 'Thriller', 'Young adult'];
 
 function ProfileForm({ p }: { p: Profile }) {
   const nav = useNavigate();
-  const [f, setF] = useState({ displayName: p.displayName, bio: p.bio, genre: p.genre, books: [0, 1, 2].map((i) => p.topBooks[i] ?? '') });
+  const [f, setF] = useState({ displayName: p.displayName, username: p.username, bio: p.bio, genre: p.genre, books: [0, 1, 2].map((i) => p.topBooks[i] ?? '') });
   const { busy, error, run, setError } = useAction();
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const characters = useRef<HTMLElement>(null);
@@ -60,6 +61,7 @@ function ProfileForm({ p }: { p: Profile }) {
   });
   return (
     <form className="page narrow" onSubmit={submit(() => run(async () => {
+      if (f.username !== p.username) await backend.changeUsername(f.username); // first, because it can be taken
       await backend.saveProfile({ displayName: f.displayName.trim(), bio: f.bio.trim(), genre: f.genre.trim(), topBooks: f.books.map((b) => b.trim()).filter(Boolean) });
       nav(`/members/${p.uid}`);
     }))}>
@@ -74,6 +76,10 @@ function ProfileForm({ p }: { p: Profile }) {
         <button type="button" className="outline" onClick={() => { characters.current?.scrollIntoView(); characters.current?.focus({ preventScroll: true }); }}>Choose a character</button>
         <button type="button" className="quiet" onClick={async () => { if (await photo(null)) setPicked(null); }}>Remove photo</button></div></div>
       <Field label="Name"><input required maxLength={60} pattern=".*\S.*" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
+      <Field label="Username" hint={`You can sign in with this. ${USERNAME.hint}`}>
+        {/* One chosen under older rules can stay until it's changed. */}
+        <input required pattern={f.username === p.username ? undefined : USERNAME.pattern} title={USERNAME.hint} autoCapitalize="none" autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.trim() })} />
+      </Field>
       <Field label="Short intro" hint={`${600 - f.bio.length} characters left`}><textarea rows={4} maxLength={600} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></Field>
       <Field label="Favorite genre"><input maxLength={60} list="genres" value={f.genre} onChange={(e) => setF({ ...f, genre: e.target.value })} /></Field>
       <datalist id="genres">{GENRES.map((g) => <option key={g} value={g} />)}</datalist>

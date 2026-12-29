@@ -32,10 +32,14 @@ export async function verify(v) {
 
 export const PASSWORD = 'a-long-password';
 
+/** The names in the tests are short, so some need padding to make a valid username. */
+export const usernameOf = (name) => (name.length < 5 ? `${name}_reads` : name);
+export const joining = (name) => ({ username: usernameOf(name), firstName: name, lastName: 'Reader', answers: { genre: 'Fantasy', book: 'Emma', hope: 'Friends' }, acceptedTerms: true });
+
 export async function signUp(name, { verified = true } = {}) {
   const v = visitor();
   const email = `${name}@example.com`;
-  await v.call('register', { username: name, displayName: name, email, password: PASSWORD, acceptedTerms: true });
+  await v.call('register', { ...joining(name), email, password: PASSWORD });
   await signInWithEmailAndPassword(v.auth, email, PASSWORD);
   if (verified) { await verify(v); await v.call('requestMembership'); }
   v.uid = v.auth.currentUser.uid;
