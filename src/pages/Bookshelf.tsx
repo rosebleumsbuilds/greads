@@ -57,7 +57,7 @@ const ShelfBook = ({ r }: { r: Read }) => (
   </Link>
 );
 
-const Average = ({ value }: { value: number }) => <span className="average"><i aria-hidden="true">★</i> {value.toFixed(1)}<span className="sr"> out of 5 stars</span></span>;
+export const Average = ({ value }: { value: number }) => <span className="average"><i aria-hidden="true">★</i> {value.toFixed(1)}<span className="sr"> out of 5 stars</span></span>;
 const Stars = ({ n }: { n: number }) => <span className="stars" role="img" aria-label={plural(n, 'star')}>{'★'.repeat(n)}<span>{'★'.repeat(5 - n)}</span></span>;
 
 /** What members gave a book, on its session page once the session has ended. */

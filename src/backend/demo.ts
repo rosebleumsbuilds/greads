@@ -1,4 +1,5 @@
 // Sample data held in memory, for the preview build only. Nothing is sent or saved.
+import { publicShelf } from '../../functions/shelf.js';
 import { PROMPTS } from '../challenge';
 import type { Account, Backend, Book, Cafe, ChallengeBooks, CalendarSettings, Comment, Me, NextBook, Photo, Profile, Question, Review, Session, SessionSync, Spot, Suggestion, Thread } from './types';
 
@@ -181,6 +182,7 @@ const backend: Backend = {
   async getPhoto(sid, pid) { return s.photos[sid]?.find((p) => p.id === pid)?.jpeg ?? null; },
   async addPhoto(sid, jpeg) { (s.photos[sid] ??= []).push({ id: id(), authorId: s.me, createdAt: Date.now(), jpeg }); changed(); },
   async deletePhoto(sid, pid) { s.photos[sid] = s.photos[sid].filter((p) => p.id !== pid); changed(); },
+  publicShelf: async () => publicShelf(s.sessions, s.reviews),
   watchReviews: (cb) => watch(() => s.reviews.map((r) => ({ ...r })), cb),
   async saveReview(sessionId, stars, text) {
     const rid = `${sessionId}_${s.me}`;

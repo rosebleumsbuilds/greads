@@ -30,6 +30,8 @@ It runs on Firebase. To put your own copy online, follow [SETUP.md](SETUP.md).
 - **Club bookshelf.** Every book the club has read stands on a shelf for its year, from January to December.
   Once a session ends, members rate the book from 1 to 5 stars, or admit they didn't finish it, and can add a
   one-line review. Ribbons mark the highest rated book and the most debated one.
+- **A look inside for visitors.** Under the sign-in form, anyone can see the books the club has read, each with its
+  average rating once three members have rated it, and ask to join. Reviews, individual ratings and members stay private.
 - **Reading progress.** On the home page, members save how far they are through the next book, and their pictures
   stand along a shelf from page one to the end. Nobody appears until they save a spot.
 - **Session map.** Google Maps pins show where the club has met. A pin opens the month, book, date,
@@ -120,6 +122,7 @@ greads/
 | `characters.ts` | The 42 profile characters, with their names and genres |
 | `maps.ts` | Loads Google Maps and draws the pins |
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
+| `pages/Welcome.tsx` | What visitors see under the sign-in form: the books read, what's inside, and an invitation to join |
 | `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
 | `pages/Progress.tsx` | How far members are through the next book, on the home page |
 | `pages/Bookshelf.tsx` | The bookshelf, and the ratings and reviews on a book's session page |
@@ -145,6 +148,7 @@ greads/
 | `index.js` | Registration, approvals, username sign-in, invites, photos, the next book draw and book threads |
 | `calendar.js` | Connects the leader's Google account, and creates and updates calendar events |
 | `drive.js` | Saves, reads and removes session photos in the leader's Google Drive |
+| `shelf.js`, `shelf.d.ts` | Works out the bookshelf that visitors can see, and its types |
 | `region.js` | The Google Cloud location the server and database use |
 | `package.json`, `package-lock.json` | Server dependencies and their exact versions |
 
@@ -155,6 +159,7 @@ greads/
 | `scripts/setup.sh` | Sets up the Firebase project and publishes the app. Safe to run again |
 | `scripts/test.sh` | Runs the tests on local Firebase emulators |
 | `tests/backend.test.js` | Tests for the server and the database rules |
+| `tests/shelf.test.js` | Tests that the visitors' bookshelf gives nothing private away |
 | `tests/fake-google.js` | A stand-in for Google Calendar and Drive, so tests never contact the real ones |
 | `tests/helpers.js` | Shared test helpers |
 | `art/cafe.cjs` | Draws the cafe counter, tables and sofa from cut-out pictures of the characters (needs Playwright and Pillow) |

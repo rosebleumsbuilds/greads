@@ -523,3 +523,17 @@ test('members save their own reading spot until the session ends, and a new book
   await deleteDoc(doc(leader.db, 'sessions', 'reading'));
   await until(async () => (await spots('reading')) === 0, 'progress cleanup');
 });
+
+test('a visitor sees which books were read, and nothing else about the club', async () => {
+  await setDoc(doc(leader.db, 'sessions', 'public'), session({ book: 'Beloved', author: 'Toni Morrison', startsAt: Timestamp.fromMillis(Date.now() - 9e6), endsAt: Timestamp.fromMillis(Date.now() - 1e6) }));
+  await setDoc(doc(leader.db, 'sessions', 'soon'), session({ book: 'Emma', author: 'Jane Austen' }));
+  await setDoc(doc(ana.db, 'reviews', `public_${ana.uid}`), review(ana.uid, 'public'));
+  const stranger = visitor();
+  const { books } = await stranger.call('publicShelf');
+  const book = books.find((b) => b.title === 'Beloved');
+  assert.deepEqual(Object.keys(book).sort(), ['author', 'average', 'cover', 'findCover', 'month', 'title']);
+  assert.equal(book.average, null, 'one rating is not an average');
+  assert.ok(!books.some((b) => b.title === 'Emma'));
+  for (const name of ['sessions', 'reviews', 'profiles', 'users', 'threads', 'avatars', 'progress', 'suggestions', 'cafes', 'settings']) await denied(getDocs(collection(stranger.db, name)));
+  await denied(getDoc(doc(stranger.db, 'reviews', `public_${ana.uid}`)));
+});

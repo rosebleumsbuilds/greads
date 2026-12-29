@@ -12,6 +12,7 @@ Features planned for GReads. Next-book voting, the meeting guide, the club books
 | 6 | **Quote wall** | Members save favorite lines from each book, shown as small cards. | Not yet started | Unassigned | 2 | | |
 | 7 | **Cafe wishlist** | Members suggest cafes to try next. They appear on the session map with a different pin from places the club has already been. Members say which ones they'd go to, and a leader can plan a session at one. | Done | Claude | 2 | 2026-12-28 | 2026-12-28 |
 | 8 | **Year-end recap** | One shareable page with the year's books, meetups, photos and reading challenge highlights. Members choose whether their photos and challenge are included, because both are private to the club or the member today. | Not yet started | Unassigned | 4 | | |
+| 9 | **Shelf Love for visitors** | People who aren't members see the books the club has read, with average ratings, under the sign-in form, along with an invitation to join. Reviews, individual ratings and members stay private. | In progress | Claude | 1 | 2026-12-29 | |
 
 ## How to update this list
 

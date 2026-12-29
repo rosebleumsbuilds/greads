@@ -62,6 +62,7 @@ export function PrivacyPage() {
       <h2>Who can see it</h2>
       <ul>
         <li><strong>Approved members</strong> can see your name, username, profile, photos, and what you post, rate, suggest and vote for.</li>
+        <li><strong>Anyone who visits the app</strong>, without signing in, can see which books the club has read, the month we met about each one, and its average rating. The average appears only once at least three members have rated the book. Visitors can’t see who rated it, how many did, or anyone’s own rating or review.</li>
         <li><strong>Leaders</strong> can also see your email address. Calendar invites hide the guest list from other members.</li>
         <li><strong>Your reading challenge</strong> isn’t shown to anyone else in the app, including leaders.</li>
         <li><strong>Whoever manages the app’s Google project</strong> can reach everything stored in the database, but not your password. They look only when it’s needed to fix a problem or answer a request from you.</li>
@@ -92,7 +93,7 @@ export function PrivacyPage() {
       <p>To leave, open your profile and choose <strong>Leave the club</strong>. You can ask for your data to be deleted at the same time, or sign in later and ask then. You can also write to us. We’ll do it within 30 days of your request, and you can cancel until it’s done.</p>
       <ul>
         <li><strong>What we delete:</strong> your account, including your name, username and email address, your profile and profile picture, your reading challenge, reading progress and votes, and the session photos you added.</li>
-        <li><strong>What stays:</strong> threads you started, your comments, reactions, meeting questions and reviews, and the books and cafes you suggested. These are part of the club’s conversations, so they stay, with “(Deleted member)” in place of your name.</li>
+        <li><strong>What stays:</strong> threads you started, your comments, reactions, meeting questions and reviews, and the books and cafes you suggested. These are part of the club’s conversations, so they stay, with “(Deleted member)” in place of your name. Your ratings still count in each book’s average.</li>
       </ul>
       <p>If you’d like any of your threads, comments or reviews removed too, delete them before you leave, or ask us. We don’t edit what other people wrote, so your name may still appear in their posts.</p>
       <p>Deleted photos can stay in the Google Drive bin for up to 30 more days. Past events on the club’s Google Calendar may still list your email address as a guest. If you want that removed too, ask us. We can’t remove copies that other people have already saved.</p>
@@ -106,7 +107,7 @@ export function PrivacyPage() {
       </ul>
 
       <h2>Keeping it safe</h2>
-      <p>Information is encrypted on its way to and from the app, and in Google’s storage. The server checks that you’re an approved member before it shows you club content. No system is perfectly secure, so if something goes wrong that affects your information, we’ll tell you.</p>
+      <p>Information is encrypted on its way to and from the app, and in Google’s storage. The server checks that you’re an approved member before it shows you anything else from the club. No system is perfectly secure, so if something goes wrong that affects your information, we’ll tell you.</p>
 
       <h2>Children</h2>
       <p>GReads isn’t for children under 13. If you’re under 18, ask a parent or guardian before you join. If we learn that a child under 13 has an account, we’ll delete it.</p>
@@ -141,7 +142,7 @@ export function TermsPage() {
       </ul>
 
       <h2>What you post</h2>
-      <p>What you write and upload stays yours. You give us permission to store it and show it to the club’s members, only to run GReads. That permission ends when it’s deleted.</p>
+      <p>What you write and upload stays yours. You give us permission to store it and show it to the club’s members, only to run GReads. Your ratings also count in the averages that visitors can see. That permission ends when it’s deleted.</p>
       <p>Before you add a photo, check that the people in it are happy for the club to see it. If someone asks for a photo of them to come down, tell a leader and they’ll remove it.</p>
 
       <h2>Meeting in person</h2>

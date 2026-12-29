@@ -9,6 +9,7 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import * as calendar from './calendar.js';
 import * as drive from './drive.js';
 import { REGION } from './region.js';
+import { publicShelf as shelfFor } from './shelf.js';
 
 initializeApp();
 const db = getFirestore();
@@ -436,6 +437,27 @@ export const deletePhoto = onCall(photoOptions, async ({ data, auth }) => {
   await drive.binPhoto({ ...google(), id: photo.id }).catch(driveFailed);
   await photo.delete();
   return { ok: true };
+});
+
+// ------------------------------------------------------------- public bookshelf
+
+const SHELF_MS = 5 * 60 * 1000;
+let shelf = { until: 0 };
+
+/** The one thing people can read without signing in. Kept for a few minutes, so a busy day doesn't mean reading every review again. */
+export const publicShelf = onCall(async () => {
+  if (shelf.until < Date.now()) {
+    const [sessions, reviews] = await Promise.all([
+      db.collection('sessions').where('endsAt', '<', Timestamp.now()).get(),
+      db.collection('reviews').select('sessionId', 'uid', 'stars', 'updatedAt').get(),
+    ]);
+    const value = shelfFor(
+      sessions.docs.map((d) => ({ ...d.data(), id: d.id, startsAt: d.data().startsAt.toMillis(), endsAt: d.data().endsAt.toMillis() })),
+      reviews.docs.map((d) => ({ ...d.data(), updatedAt: d.data().updatedAt.toMillis() })),
+    );
+    shelf = { until: Date.now() + SHELF_MS, value };
+  }
+  return shelf.value;
 });
 
 // ---------------------------------------------------------------- next book

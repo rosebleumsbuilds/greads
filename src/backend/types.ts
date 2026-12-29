@@ -37,6 +37,10 @@ export interface Question { id: string; text: string; authorId: string; createdA
 /** What a member thought of a club book. `stars` is 1 to 5, or null when they didn't finish it. */
 export interface Review { id: string; sessionId: string; uid: string; stars: number | null; text: string; updatedAt: number }
 
+/** A finished book, as people who aren't members see it. `month` is like 2026-09. `average` is null until enough members have rated it. */
+export interface PublicBook { title: string; author: string; cover: string | null; findCover: boolean; month: string; average: number | null }
+export interface PublicShelf { books: PublicBook[] }
+
 /** How far a member is through a session's book, from 0 to 100. */
 export interface Spot { sessionId: string; uid: string; percent: number; updatedAt: number }
 
@@ -95,6 +99,8 @@ export interface Backend {
   addPhoto(sessionId: string, jpeg: string): Promise<void>;
   deletePhoto(sessionId: string, photoId: string): Promise<void>;
 
+  /** Works without signing in. Oldest first. */
+  publicShelf(): Promise<PublicShelf>;
   watchReviews(cb: (r: Review[]) => void, onError: OnError): Stop;
   /** Your own, replacing any earlier one. Only once the session has ended. */
   saveReview(sessionId: string, stars: number | null, text: string): Promise<void>;

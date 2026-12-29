@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import backend from '#backend';
 import bar from '../assets/cafe/counter.webp';
 import logo from '../assets/logo-full.webp';
 import { DeletedAndKept } from './Leave';
+import { Welcome } from './Welcome';
 import type { Me } from '../backend/types';
 import { Confirm, Field, Problem, submit, useAction } from '../ui';
 
 type Mode = 'signin' | 'register' | 'link' | 'forgot' | 'sent-link' | 'sent-reset';
 
-function Gate({ children }: { children: React.ReactNode }) {
+function Gate({ children, formRef }: { children: React.ReactNode; formRef?: Ref<HTMLElement> }) {
   return (
     <div className="gate">
       <div className="gate-art cafe">
@@ -17,7 +18,7 @@ function Gate({ children }: { children: React.ReactNode }) {
         <p className="marquee"><span>One book a month</span><span>One good cafe</span></p>
         <img src={bar} alt="" width={1380} height={644} />
       </div>
-      <main className="gate-form">{children}</main>
+      <main ref={formRef} className="gate-form" tabIndex={-1}>{children}</main>
     </div>
   );
 }
@@ -52,6 +53,12 @@ export function SignIn() {
   const [displayName, setDisplayName] = useState('');
   const { busy, error, run, setError } = useAction();
   const go = (m: Mode) => { setError(null); setMode(m); };
+  const form = useRef<HTMLElement>(null);
+  const welcome = useRef<HTMLElement>(null);
+  const show = (el: HTMLElement | null) => {
+    el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
+  };
 
   if (mode === 'sent-link' || mode === 'sent-reset') {
     return (
@@ -67,7 +74,12 @@ export function SignIn() {
   const google = <button type="button" className="outline wide" disabled={busy} onClick={() => run(() => backend.signInWithGoogle())}>Continue with Google</button>;
 
   return (
-    <Gate>
+    <>
+    <Gate formRef={form}>
+      {mode === 'signin' && <div className="panel newcomer">
+        <strong>New here?</strong>
+        <div className="row"><button type="button" onClick={() => go('register')}>Ask to join</button><button type="button" className="quiet" onClick={() => show(welcome.current)}>See what we’ve read</button></div>
+      </div>}
       {mode === 'signin' && (
         <form onSubmit={submit(() => run(() => backend.signIn(who, password)))}>
           <h2>Sign in</h2>
@@ -80,7 +92,6 @@ export function SignIn() {
             <button type="button" onClick={() => go('link')}>Email me a sign-in link</button>
             <button type="button" onClick={() => go('forgot')}>Forgot password</button>
           </div>
-          <p className="switch">New here? <button type="button" onClick={() => go('register')}>Ask to join</button></p>
         </form>
       )}
       {mode === 'register' && (
@@ -112,6 +123,8 @@ export function SignIn() {
         </form>
       )}
     </Gate>
+    <Welcome ref={welcome} onJoin={() => { go('register'); show(form.current); }} />
+    </>
   );
 }
 
