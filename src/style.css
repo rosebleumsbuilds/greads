@@ -307,6 +307,11 @@ img.avatar { outline: 2px solid #fffaf0; outline-offset: 0; }
 
 .agree { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; cursor: pointer; }
 .agree input { width: 24px; height: 24px; min-height: 0; flex: none; margin: 1px 0 0; accent-color: var(--act); }
+.member-picker label { display: block; font-size: 19px; margin-bottom: 4px; } .member-picker > div { position: relative; } .member-picker input { padding-right: 52px; }
+.member-picker button, .member-picker button:hover:not(:disabled), .member-picker button:active:not(:disabled) { position: absolute; right: 2px; top: 2px; width: 46px; min-height: 44px; padding: 0; background: none; color: var(--ink); box-shadow: none; transform: none; }
+.member-picker button svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.member-picker ul { position: absolute; z-index: 4; inset: calc(100% + 4px) 0 auto; max-height: 264px; overflow-y: auto; background: var(--card); border: 2px solid var(--line); border-radius: 14px; box-shadow: 0 8px 20px #0b263055; }
+.member-picker li { display: flex; gap: 12px; align-items: center; min-height: 52px; padding: 6px 14px; cursor: pointer; line-height: 1.2; } .member-picker li small { display: block; } .member-picker li:hover, .member-picker li.active { background: var(--panel); } .member-picker [aria-selected='true'] { font-weight: 700; }
 .questions { margin-top: 28px; } .questions legend { font: 800 22px/1.2 var(--display); }
 .answers { flex: 1 1 100%; } .answers dl { margin: 0; padding: 4px 16px 12px; background: var(--panel); border-radius: 14px; } .answers dl > div { padding-top: 10px; } .answers dt { color: var(--soft); font-size: 16px; } .answers dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 summary { cursor: pointer; min-height: 44px; padding: 8px 0; }

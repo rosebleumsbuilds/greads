@@ -129,6 +129,7 @@ greads/
 | `pages/SignIn.tsx` | Signing in, joining, verifying an email, and waiting for approval |
 | `pages/Welcome.tsx` | What visitors see under the sign-in form and at `/shelf`: the books, what's inside, and an invitation to join |
 | `pages/Sessions.tsx` | Home page, session pages, the session form, and photos |
+| `pages/MemberPicker.tsx` | The "Selected by" box on the session form, which finds members by name or @username |
 | `pages/Progress.tsx` | How far members are through the next book, on the home page |
 | `pages/Bookshelf.tsx` | The bookshelf, and the ratings and reviews on a book's session page |
 | `pages/Challenge.tsx` | The reading challenge, and a page for each prompt |

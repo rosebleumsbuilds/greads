@@ -13,6 +13,7 @@ import villains from '../assets/cafe/villains.webp';
 import { Reviews, SessionCover } from './Bookshelf';
 import { CoverPicker, Credit, useCovers } from './Challenge';
 import { PlacePicker } from './MapPage';
+import { MemberPicker, memberFor } from './MemberPicker';
 import { GuideLink } from './Guide';
 import { NextBookNews } from './NextBook';
 import { Progress } from './Progress';
@@ -212,14 +213,17 @@ function Editor({ session }: { session?: Session }) {
   const covers = useCovers(f.book.trim(), f.author.trim(), known, true);
   const { busy, error, run } = useAction();
   const set = (patch: Partial<typeof f>) => setF((v) => ({ ...v, ...patch }));
-  const text = (key: 'book' | 'author' | 'selectedBy' | 'venue' | 'address' | 'city' | 'details') => ({ value: f[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
+  const text = (key: 'book' | 'author' | 'venue' | 'address' | 'city' | 'details') => ({ value: f[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
 
   // The name stays free text, but whoever it belongs to gets to run the book's meeting guide.
-  const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const named = profiles?.filter((p) => same(p.displayName, f.selectedBy)) ?? [];
-  const picker = start?.selectedById && same(start.selectedBy, f.selectedBy) ? start.selectedById : named.length === 1 ? named[0].uid : null;
-  const pickerHint = picker ? 'They can put together this book’s meeting guide.'
-    : f.selectedBy.trim() ? `${named.length ? 'More than one member has' : 'No member has'} this name, so only leaders can edit this book’s meeting guide.`
+  const [picked, setPicked] = useState<string | null>(start?.selectedById ?? null); // chosen from the list, or saved before
+  const typed = memberFor(f.selectedBy, profiles ?? []);
+  const picker = picked ?? typed?.uid ?? null;
+  const selectedBy = !picked && typed ? typed.displayName : f.selectedBy.trim(); // an @username is saved as the member's name
+  const pickerHint = picker ? `${selectedBy} can put together this book’s meeting guide.`
+    : f.selectedBy.trim().startsWith('@') ? 'No member has this username, so only leaders can edit this book’s meeting guide.'
+    : profiles?.some((p) => p.displayName.trim().toLowerCase() === f.selectedBy.trim().toLowerCase()) ? 'More than one member has this name. Choose the right one from the list, so they can put together its meeting guide.'
+    : f.selectedBy.trim() ? 'No member has this name, so only leaders can edit this book’s meeting guide.'
       : 'Choose the member who picked the book, so they can put together its meeting guide.';
 
   const save = () => run(async () => {
@@ -230,7 +234,7 @@ function Editor({ session }: { session?: Session }) {
     const sameBook = known?.title === f.book.trim() && known.author === f.author.trim();
     const cover = covers.pick === -1 ? null : covers.chosen ? covers.chosen.cover : sameBook ? known.cover : undefined;
     const edit: SessionEdit = {
-      book: f.book.trim(), author: f.author.trim(), selectedBy: f.selectedBy.trim(), selectedById: picker, startsAt, endsAt,
+      book: f.book.trim(), author: f.author.trim(), selectedBy, selectedById: picker, startsAt, endsAt,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       venue: f.venue.trim(), address: f.address.trim(), city: f.city.trim(), lat: f.lat, lng: f.lng, details: f.details.trim(), ...(cover !== undefined && { cover }),
     };
@@ -244,8 +248,7 @@ function Editor({ session }: { session?: Session }) {
       <Field label="Book"><input required maxLength={200} {...text('book')} /></Field>
       <Field label="Author"><input maxLength={200} {...text('author')} /></Field>
       <CoverPicker title={f.book.trim()} author={f.author.trim()} covers={covers} hint="Tap the one to show on the shelf." />
-      <Field label="Selected by" hint={pickerHint}><input maxLength={100} list="members" {...text('selectedBy')} /></Field>
-      <datalist id="members">{profiles?.map((p) => <option key={p.uid} value={p.displayName} />)}</datalist>
+      <MemberPicker label="Selected by" hint={pickerHint} value={f.selectedBy} chosen={picker} profiles={profiles ?? []} onChange={(selectedBy, uid) => { set({ selectedBy }); setPicked(uid); }} />
       <div className="three">
         <Field label="Date"><input required type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></Field>
         <Field label="Starts"><input required type="time" value={f.start} onChange={(e) => set({ start: e.target.value })} /></Field>
